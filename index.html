@@ -559,6 +559,18 @@
   }
   .chips-wrap { top:var(--altura-topo, 49px); }
   #barramarcasWrap { top:calc(var(--altura-topo, 49px) + var(--altura-grupos, 66px)) !important; }
+/* Campanha de fim de ano: identidade Marine aplicada somente à vitrine de ofertas. */
+.campanha-fim-ano{position:relative;isolation:isolate;display:grid;grid-template-columns:1.15fr 1fr .8fr;align-items:center;gap:24px;overflow:hidden;margin:12px;padding:26px 32px 40px;border-radius:12px;background:linear-gradient(118deg,#007eae 0%,#0069a3 39%,#0649af 39.2%,#023c9c 100%);border:1px solid #0756ac;color:#fff;box-shadow:0 8px 24px #063d8b16}
+.campanha-fim-ano::before{content:'';position:absolute;z-index:-1;inset:16px -70px 35px 45%;background:#062c8c88;transform:skewX(39deg);border-top:1px solid #3e82c55c}.campanha-fim-ano::after{content:'';position:absolute;z-index:-1;left:-10%;bottom:-35%;width:58%;height:85%;border:22px solid #19b7c94a;transform:rotate(35deg)}
+.campanha-marca{display:grid;justify-items:start;gap:9px;min-width:0}.campanha-exclusiva{font-size:9px;font-weight:750;letter-spacing:1.6px;color:#d5f3ff}.campanha-marca h1{position:relative;display:inline-block;margin:0;padding:8px 12px;background:#0066ad;font-style:italic;font-size:clamp(26px,4.3vw,58px);font-weight:950;line-height:1.05;letter-spacing:-1.3px;color:#fff;transform:skewX(-7deg);box-shadow:-4px 4px 0 #dcff2f;white-space:nowrap}.campanha-marca h1 span{font-size:.65em;font-weight:750}.campanha-marca img{filter:brightness(0) invert(1);object-fit:contain;object-position:left center;width:160px;height:43px;margin-top:5px}.campanha-selecao{font-size:11px;font-weight:600;color:#ddf1ff}
+.campanha-mensagem{text-align:center;min-width:0}.campanha-mensagem p{margin:0 0 17px;font-style:italic;font-size:clamp(13px,1.7vw,22px);font-weight:850;line-height:1.3;color:#fff}.campanha-mensagem p strong{font-size:1.25em;font-weight:950;letter-spacing:-.7px}.campanha-mensagem a{display:inline-flex;align-items:center;justify-content:center;gap:12px;background:#ddff2f;color:#063e7e;padding:11px 14px;border-radius:4px;text-decoration:none;font-weight:900;font-size:11px;box-shadow:0 3px 0 #accc17}.campanha-mensagem a:hover{background:#eaff72}.campanha-mensagem a:focus-visible{outline:3px solid #fff;outline-offset:4px}.campanha-mensagem a span{font-size:18px;line-height:1}
+.campanha-desconto{display:grid;justify-items:center;gap:0;min-width:0;transform:skewX(-7deg)}.campanha-desconto>span{font-size:9px;letter-spacing:.9px;font-weight:750;color:#dfedff}.campanha-desconto>strong{font-size:clamp(76px,10vw,136px);font-weight:950;line-height:1;color:#deff29;letter-spacing:-8px;white-space:nowrap;text-shadow:0 5px 0 #097fc36b}.campanha-desconto sup{display:inline-block;font-size:.4em;letter-spacing:-1px;vertical-align:top;margin:12px 0 0 5px}.campanha-desconto>b{color:#e2ff36;font-size:30px;font-weight:950;line-height:1;letter-spacing:1px;justify-self:end;margin-right:15px}.campanha-condicoes{position:absolute;left:20px;right:20px;bottom:10px;text-align:center;font-size:8px;line-height:1.45;color:#daecff}
+.card-oferta{border-color:#d5e3ef}.card-oferta .selo-desconto{background:#034697;border-color:#06449a;color:#deff29;box-shadow:none}.card-oferta .selo-oferta{background:#dfff37;color:#063d7d}.card-oferta .corpo-oferta{background:#fff}.card-oferta .metragem-oferta{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#edf5ff;border:1px solid #d2e4f7;border-left:3px solid #0755aa;padding:7px 9px;border-radius:5px;margin:4px 0 9px;color:#06457f}.metragem-oferta>span{font-size:9px;font-weight:750;letter-spacing:.5px}.metragem-oferta>strong{font-size:19px;font-weight:900;white-space:nowrap;line-height:1.1}
+@media(max-width:800px){.campanha-fim-ano{grid-template-columns:1fr .8fr;gap:15px;padding:20px 22px 45px}.campanha-marca h1{font-size:clamp(29px,5.5vw,47px)}.campanha-mensagem{grid-column:1/-1;grid-row:2;display:flex;align-items:center;justify-content:space-between;gap:15px;text-align:left}.campanha-mensagem p{margin:0;font-size:14px}.campanha-mensagem p br{display:none}.campanha-mensagem p strong{margin:0 4px;font-size:1em}.campanha-desconto{grid-column:2;grid-row:1}.campanha-desconto>strong{font-size:88px;letter-spacing:-5px}.campanha-desconto>b{font-size:24px;margin-right:4px}.campanha-desconto>span{font-size:8px}.campanha-condicoes{font-size:7px;left:12px;right:12px}}
+@media(max-width:450px){.campanha-fim-ano{margin:8px;padding:18px 14px 43px;gap:12px;border-radius:9px}.campanha-exclusiva{font-size:7px;letter-spacing:.6px}.campanha-marca h1{font-size:29px;padding:7px}.campanha-marca img{width:120px;height:32px}.campanha-selecao{font-size:9px}.campanha-desconto>strong{font-size:74px}.campanha-desconto>span{font-size:7px;letter-spacing:.2px}.campanha-desconto>b{font-size:21px}.campanha-mensagem{gap:8px}.campanha-mensagem p{font-size:11px}.campanha-mensagem a{padding:9px 10px;font-size:9px;gap:6px}.metragem-oferta>strong{font-size:17px}}
+.campanha-assinatura{font-size:32px;font-weight:950;letter-spacing:-1.3px;font-style:italic;line-height:1.1;color:#fff;margin-top:8px}.campanha-assinatura span{display:inline-block;font-size:10px;letter-spacing:1px;margin-left:5px;font-style:normal}
+.card-oferta .bloco-preco-balcao{background:#f0f6fd;border-color:#bfd5ed}.card-oferta .bloco-preco-balcao .txt-por{color:#074a89}.card-oferta .btn-add-primeiro{background:#0753a4;color:#fff}.card-oferta .btn-add-primeiro:hover{background:#043e7e}.card-oferta .qtd-oferta-wrap button{background:#0753a4;color:#fff}
+@media(max-width:450px){.campanha-assinatura{font-size:25px}.campanha-assinatura span{font-size:8px;margin-left:2px}}
 </style>
 </head>
 <body>
@@ -1575,14 +1587,26 @@ function analisarVara(it) {
 }
 
 function analisarLinha(it) {
-  const attrs = it.atributos || {};
+  let attrs = it.atributos || it.atributos_json || {};
+  for(let i=0;i<2&&typeof attrs==='string';i++){try{attrs=JSON.parse(attrs);}catch{attrs={};}}
+  if(!attrs||typeof attrs!=='object'||Array.isArray(attrs))attrs={};
   let bitola = '-';
   const chaveBitola = Object.keys(attrs).find(k => k.toUpperCase() === 'MM' || k.toUpperCase() === 'BITOLA');
   if (chaveBitola) bitola = attrs[chaveBitola];
   let resistencia = '';
   const chaveLbs = Object.keys(attrs).find(k => k.toUpperCase().includes('LBS') || k.toUpperCase().includes('KG') || k.toUpperCase().includes('LIBRAS'));
   if (chaveLbs) resistencia = attrs[chaveLbs];
-  return { bitola, resistencia };
+  let metragem='';
+  const normal=k=>String(k).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  const metros=v=>{const m=String(v??'').match(/\b(\d+(?:[.,]\d+)?)\s*(?:m|metros?)\b/i);return m?m[1]+' m':'';};
+  for(const [k,v]of Object.entries(attrs||{})){
+    if(v==null||typeof v==='object')continue;
+    const chave=normal(k);
+    if(/metragem|comprimento\s*\(\s*m\s*\)|tamanho\s*\(\s*m\s*\)/.test(chave)){metragem=metros(v)||(/^\d+(?:[.,]\d+)?$/.test(String(v).trim())?String(v).trim()+' m':'');if(metragem)break;}
+    if(['comprimento','tamanho'].includes(chave)){metragem=metros(v);if(metragem)break;}
+  }
+  if(!metragem)for(const texto of [it.descricao_sistema,it.subgrupo,it.descricao,it.descricao_longa]){metragem=metros(texto);if(metragem)break;}
+  return { bitola, resistencia,metragem };
 }
 
 function analisarIsca(it) {
@@ -2037,8 +2061,16 @@ function renderizar() {
 /* ============================================================
    OFERTAS DO CATÁLOGO
    ============================================================ */
-function cabecalhoOfertas() {
-  return '<section class="ofertas-cabecalho" aria-label="Ofertas do catálogo"><h1>Ofertas</h1><p>Confira os produtos disponíveis e as condições atuais.</p></section>';
+function cabecalhoOfertas(ofertas=[]) {
+  const percentuais=ofertas.map(o=>Number(o.desconto_porcentagem)).filter(p=>p>0&&p<=100);
+  if(!percentuais.length)return '<section class="ofertas-cabecalho" aria-label="Ofertas do catálogo"><h1>Ofertas</h1><p>Confira os produtos disponíveis e as condições atuais.</p></section>';
+  const maior=Math.max(...percentuais),variados=percentuais.some(p=>p!==maior),quantidade=new Set(ofertas.map(o=>String(o.codigo))).size;
+  return `<section class="campanha-fim-ano" aria-label="Fim de ano Marine — produtos selecionados em oferta">
+    <div class="campanha-marca"><span class="campanha-exclusiva">EXCLUSIVO PARA SUA LOJA</span><h1>FIM <span>de</span> ANO</h1><b class="campanha-assinatura">MARINE <span>SPORTS</span></b><span class="campanha-selecao">${quantidade} produtos selecionados</span></div>
+    <div class="campanha-mensagem"><p>A ÚLTIMA GRANDE<br><strong>OPORTUNIDADE</strong><br>DO ANO!</p><a href="#ofertasLista">APROVEITAR OFERTAS <span aria-hidden="true">↘</span></a></div>
+    <div class="campanha-desconto"><span>${variados?'ATÉ':'PRODUTOS SELECIONADOS'}</span><strong>${String(maior).replace('.',',')}<sup>%</sup></strong><b>OFF</b></div>
+    <small class="campanha-condicoes">Condições para clientes B2B Marine. Descontos nos produtos selecionados, não cumulativos e enquanto durarem os estoques. Consulte seu vendedor.</small>
+  </section>`;
 }
 function renderOfertas() {
   const cont = document.getElementById('conteudo');
@@ -2086,6 +2118,7 @@ function renderOfertas() {
     const itemBruto = todosItens.find(i => i.codigo === String(item.codigo));
     let nomeOferta = item.subgrupo;
     let detalheOferta = '';
+    let metragemOferta = '';
 
     if (itemBruto) {
       const grupoUpper = (itemBruto.grupo || '').toUpperCase();
@@ -2111,7 +2144,8 @@ function renderOfertas() {
       }
       else if (grupoUpper.includes('LINHA')) {
         const info = analisarLinha(itemBruto);
-        detalheOferta = info.bitola ? `Bitola: ${info.bitola}` : '';
+        detalheOferta = [info.bitola&&info.bitola!=='-'?`Bitola: ${info.bitola}`:'',info.resistencia].filter(Boolean).join(' • ');
+        metragemOferta = info.metragem;
       }
       else if (grupoUpper.includes('VESTUARIO')) {
         const info = analisarVestuario(itemBruto);
@@ -2127,6 +2161,7 @@ function renderOfertas() {
         detalheOferta = info.medida || '';
       }
     }
+    if(!metragemOferta&&/LINHA/i.test(item.grupo||''))metragemOferta=analisarLinha({...item,descricao_sistema:mapaCatalogoCache.get(String(item.codigo))?.descricao_sistema,atributos:mapaCatalogoCache.get(String(item.codigo))?.atributos_json}).metragem;
     // 👆 FIM DA MÁGICA 👆
 
     const qtdHtml = item.preco_base <= 0
@@ -2142,10 +2177,11 @@ function renderOfertas() {
     return `
       <div class="card-oferta">
         <div class="selo-desconto">-${pctDesconto}%</div>
-        <div class="selo-oferta">🔥 OFERTA</div>
+        <div class="selo-oferta">FIM DE ANO</div>
         <div class="img-box">${imgHtml}</div>
         <div class="corpo-oferta">
           ${item.marca ? `<span class="marca-tag">${escapeHtml(item.marca)}</span>` : ''}
+          ${metragemOferta?`<div class="metragem-oferta"><span>METRAGEM</span><strong>${escapeHtml(metragemOferta)}</strong></div>`:''}
           
           <div class="titulo-prod" style="min-height: 2.8em;">
             ${escapeHtml(nomeOferta)}
@@ -2162,7 +2198,7 @@ function renderOfertas() {
   }).join('');
 
   cont.innerHTML = `
-    ${ofertasRender.length?cabecalhoOfertas():'<div class="ofertas-vazio">Nenhuma oferta disponível no momento.</div>'}
+    ${ofertasRender.length?cabecalhoOfertas(ofertasRender):'<div class="ofertas-vazio">Nenhuma oferta disponível no momento.</div>'}
     ${filtrosHtml}
     <div class="grade-ofertas" id="ofertasLista">${htmlCards || '<div class="ofertas-vazio">Nenhuma oferta neste grupo.</div>'}</div>`;
 
