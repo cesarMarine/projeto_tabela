@@ -1122,36 +1122,22 @@ app.get('/api/ofertas/detalhadas', async (req, res) => {
   }
 });
 
+async function carregarGruposOfertasAdmin(){
+  const ofertas=[];
+  for(let inicio=0;;inicio+=1000){
+    const {data,error}=await supabase.from('ofertas').select('*').order('codigo').range(inicio,inicio+999);
+    if(error)throw error;ofertas.push(...(data||[]));if(!data||data.length<1000)break;
+    if(ofertas.length>=20000)throw new Error('Quantidade de ofertas acima do limite de conferência.');
+  }
+  const codigos=[...new Set(ofertas.map(o=>String(o.codigo)))],produtos=new Map();
+  for(let i=0;i<codigos.length;i+=200){const {data,error}=await supabase.from('scraping_produtos').select('codigo, subgrupo').in('codigo',codigos.slice(i,i+200));if(error)throw error;for(const p of data||[])produtos.set(String(p.codigo),p);}
+  const grupos=new Map();for(const o of ofertas){const grupo=produtos.get(String(o.codigo))?.subgrupo||'Individual',chave=JSON.stringify([grupo,Number(o.desconto_porcentagem)]);if(!grupos.has(chave))grupos.set(chave,{grupo,desconto:Number(o.desconto_porcentagem),data_fim:o.data_fim,total_itens:0,codigos:[]});const g=grupos.get(chave);g.total_itens++;g.codigos.push(String(o.codigo));}
+  return [...grupos.values()];
+}
 // 1. GET: Retorna as ofertas agrupadas por Grupo/Subgrupo
 app.get('/api/admin/ofertas-agrupadas', async (req, res) => {
   try {
-    const { data: ofertas, error } = await supabase.from('ofertas').select('*');
-    if (error) throw error;
-
-    const { data: produtos } = await supabase.from('scraping_produtos').select('codigo, subgrupo');
-
-    const ofertasComGrupo = ofertas.map(o => {
-      const prod = produtos?.find(p => String(p.codigo) === String(o.codigo));
-      return { ...o, grupo: prod?.subgrupo || 'Individual' };
-    });
-
-    const gruposMap = {};
-    ofertasComGrupo.forEach(o => {
-      const chave = `${o.grupo}_${o.desconto_porcentagem}`;
-      if (!gruposMap[chave]) {
-        gruposMap[chave] = {
-          grupo: o.grupo,
-          desconto: o.desconto_porcentagem,
-          data_fim: o.data_fim,
-          total_itens: 0,
-          codigos: []
-        };
-      }
-      gruposMap[chave].total_itens++;
-      gruposMap[chave].codigos.push(o.codigo);
-    });
-
-    res.json({ ok: true, ofertas_agrupadas: Object.values(gruposMap) });
+    res.set('Cache-Control','no-store').json({ ok: true, ofertas_agrupadas: await carregarGruposOfertasAdmin() });
   } catch (e) {
     res.status(500).json({ ok: false, erro: e.message });
   }
@@ -1162,34 +1148,24 @@ app.get('/api/admin/ofertas-agrupadas', async (req, res) => {
 // ROTA PARA REMOVER OFERTAS POR GRUPO / FAMÍLIA / DESCONTO
 // ROTA PARA REMOVER OFERTAS POR GRUPO / INDIVIDUAL
 app.delete('/api/ofertas/grupo/:nomeGrupo', async (req, res) => {
+  let removidos=0;
   try {
     const { nomeGrupo } = req.params;
     const { desconto } = req.query;
-    const grupoDecodificado = decodeURIComponent(nomeGrupo);
-
-    let query = supabase.from('ofertas').delete();
-
-    if (grupoDecodificado === 'Individual') {
-      // Se for Individual, remove filtrando pela porcentagem de desconto informada
-      if (desconto) {
-        query = query.eq('desconto_porcentagem', Number(desconto));
-      } else {
-        // Se não passou desconto, limpa todas as ofertas sem grupo
-        query = query.or('grupo.is.null,grupo.eq.Individual,grupo.eq.');
-      }
-    } else {
-      // Tenta filtrar pela coluna 'grupo' ou 'nome_grupo' (se existir)
-      query = query.eq('grupo', grupoDecodificado);
-    }
-
-    const { error } = await query;
-    if (error) throw error;
-
-    res.json({ ok: true, mensagem: `Oferta(s) removida(s) com sucesso!` });
+    // O Express já decodificou o nome. Não existe dependência de coluna grupo em ofertas.
+    if(desconto==null||String(desconto).trim()===''||!Number.isFinite(Number(desconto))||Number(desconto)<=0||Number(desconto)>100)return res.status(400).json({ok:false,erro:'Atualize o admin e selecione a faixa de desconto que deseja remover.'});
+    const grupo=(await carregarGruposOfertasAdmin()).find(g=>g.grupo===nomeGrupo&&g.desconto===Number(desconto));
+    if(!grupo)return res.json({ok:true,removidos:0,mensagem:'Esta faixa não contém mais ofertas. Atualize a lista.'});
+    const exibidos=req.body?.codigos;
+    if(!Array.isArray(exibidos)||!exibidos.length||exibidos.length>20000)return res.status(400).json({ok:false,erro:'Atualize a lista de ofertas antes de remover.'});
+    const permitidos=new Set(grupo.codigos),codigos=[...new Set(exibidos.map(String))];
+    if(codigos.some(c=>!permitidos.has(c)))return res.status(409).json({ok:false,erro:'As ofertas mudaram desde a abertura da tela. Atualize a lista antes de remover.'});
+    for(let i=0;i<codigos.length;i+=200){const {data,error}=await supabase.from('ofertas').delete().in('codigo',codigos.slice(i,i+200)).eq('desconto_porcentagem',Number(desconto)).select('codigo');if(error)throw error;removidos+=(data||[]).length;}
+    res.json({ ok: true,removidos,mensagem:`${removidos} oferta(s) removida(s).` });
   } catch (e) {
     console.error("ERRO AO DELETAR OFERTAS:", e.message);
-    res.status(500).json({ ok: false, erro: e.message });
-  }
+    res.status(500).json({ ok: false,removidos,erro:removidos?`${removidos} ofertas já foram removidas. Atualize a lista antes de tentar as restantes. ${e.message}`:e.message });
+  }finally{cacheConsultas.invalidarPrefixo('precos:');cacheConsultas.invalidarPrefixo('publico:');}
 });
 // POST: Importar Ofertas em Lote via Excel
 app.post('/api/ofertas/lote', async (req, res) => {
