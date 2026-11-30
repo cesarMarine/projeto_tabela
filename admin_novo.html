@@ -436,6 +436,12 @@
       <!-- PAINEL 4: TABELA DE OFERTAS CADASTRADAS (AGRUPADA) -->
       <div class="painel">
         <h2>🔥 Ofertas Ativas no Catálogo (Agrupadas por Família)</h2>
+        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:14px 0;">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" id="selecionarTodasOfertas" onchange="selecionarTodasOfertasAdmin(this.checked)" style="width:18px;height:18px;"> Selecionar todas</label>
+          <span id="resumoSelecaoOfertas" style="color:#94a3b8;">Nenhuma oferta selecionada</span>
+          <button type="button" id="excluirOfertasSelecionadas" class="btn-del" onclick="excluirOfertasSelecionadasAdmin()" disabled>Excluir selecionadas</button>
+          <span id="progressoExclusaoOfertas" role="status" style="color:#cbd5e1;"></span>
+        </div>
         <div style="overflow-x:auto;">
           <table id="tabOfertas">
             <thead>
@@ -1104,9 +1110,28 @@ async function toggleLancamento(codigoProduto, status) {
 
 let ofertasAgrupadasAdmin=[];
 let removendoOfertaGrupo=false;
+const ofertasSelecionadasAdmin=new Set();
+function atualizarSelecaoOfertasAdmin(){
+  const grupos=[...ofertasSelecionadasAdmin].map(i=>ofertasAgrupadasAdmin[i]).filter(Boolean),total=grupos.reduce((s,g)=>s+g.total_itens,0),todas=document.getElementById('selecionarTodasOfertas');
+  todas.checked=ofertasAgrupadasAdmin.length>0&&grupos.length===ofertasAgrupadasAdmin.length;todas.indeterminate=grupos.length>0&&!todas.checked;todas.disabled=removendoOfertaGrupo||!ofertasAgrupadasAdmin.length;
+  document.getElementById('resumoSelecaoOfertas').textContent=grupos.length?`${total} ofertas em ${grupos.length} grupo(s) selecionados`:'Nenhuma oferta selecionada';
+  document.getElementById('excluirOfertasSelecionadas').disabled=removendoOfertaGrupo||!grupos.length;
+  for(const c of document.querySelectorAll('[data-selecao-oferta]')){c.checked=ofertasSelecionadasAdmin.has(Number(c.dataset.selecaoOferta));c.disabled=removendoOfertaGrupo;}
+}
+function selecionarTodasOfertasAdmin(checked){if(removendoOfertaGrupo)return;ofertasSelecionadasAdmin.clear();if(checked)ofertasAgrupadasAdmin.forEach((_,i)=>ofertasSelecionadasAdmin.add(i));atualizarSelecaoOfertasAdmin();}
+function selecionarOfertaAdmin(indice,checked){if(removendoOfertaGrupo)return;if(checked)ofertasSelecionadasAdmin.add(indice);else ofertasSelecionadasAdmin.delete(indice);atualizarSelecaoOfertasAdmin();}
+async function excluirOfertasSelecionadasAdmin(){
+  if(removendoOfertaGrupo)return;const grupos=[...ofertasSelecionadasAdmin].map(i=>ofertasAgrupadasAdmin[i]).filter(Boolean);if(!grupos.length)return;
+  const total=grupos.reduce((s,g)=>s+g.total_itens,0);if(!confirm(`Excluir ${total} ofertas de ${grupos.length} grupo(s) selecionados? Os produtos continuarão cadastrados, sem esses descontos.`))return;
+  removendoOfertaGrupo=true;atualizarSelecaoOfertasAdmin();const botoes=[...document.querySelectorAll('#tabOfertas .btn-del')];botoes.forEach(b=>b.disabled=true);const progresso=document.getElementById('progressoExclusaoOfertas');let removidos=0,concluidos=0;
+  try{for(const g of grupos){progresso.textContent=`Removendo grupo ${concluidos+1} de ${grupos.length}… ${removidos} ofertas removidas.`;const r=await fetch(`/api/ofertas/grupo/${encodeURIComponent(g.grupo)}?desconto=${encodeURIComponent(g.desconto)}`,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({codigos:g.codigos})});const j=await r.json();removidos+=Number(j.removidos)||0;if(!r.ok||!j.ok)throw Error(j.erro||'Falha ao remover as ofertas.');concluidos++;}progresso.textContent=`Concluído: ${removidos} ofertas excluídas. Produtos preservados.`;}
+  catch(e){progresso.textContent=`Exclusão interrompida: ${removidos} ofertas confirmadas como removidas. ${e.message} Confira a lista atualizada antes de tentar novamente.`;}
+  finally{removendoOfertaGrupo=false;await carregarOfertasAdmin();botoes.forEach(b=>b.disabled=false);atualizarSelecaoOfertasAdmin();}
+}
 async function carregarOfertasAdmin() {
   const tbody = document.querySelector('#tabOfertas tbody');
   if (!tbody) return;
+  ofertasSelecionadasAdmin.clear();ofertasAgrupadasAdmin=[];atualizarSelecaoOfertasAdmin();
   tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">Carregando ofertas...</td></tr>';
 
   carregarGruposParaOferta();
@@ -1124,7 +1149,7 @@ async function carregarOfertasAdmin() {
 
     tbody.innerHTML = ofertasAgrupadasAdmin.map((g,indice) => `
       <tr>
-        <td><strong style="color:#38bdf8; font-size:1rem;">🏷️ ${escapeHtml(g.grupo)}</strong> <small style="color:#94a3b8;">(${g.total_itens} itens)</small></td>
+        <td><label style="display:flex;align-items:center;gap:10px;cursor:pointer;"><input type="checkbox" data-selecao-oferta="${indice}" onchange="selecionarOfertaAdmin(${indice},this.checked)" aria-label="Selecionar ${escapeHtml(g.grupo)} com ${g.desconto}% de desconto" style="width:18px;height:18px;"><span><strong style="color:#38bdf8; font-size:1rem;">🏷️ ${escapeHtml(g.grupo)}</strong> <small style="color:#94a3b8;">(${g.total_itens} itens)</small></span></label></td>
         <td><span style="background:#ef4444; color:white; padding:4px 10px; border-radius:12px; font-weight:800;">-${g.desconto}% OFF</span></td>
         <td>${g.data_fim ? new Date(g.data_fim).toLocaleDateString('pt-BR') : 'Sem data limite'}</td>
         <td><span style="background:#064e3b; color:#6ee7b7; padding:2px 8px; border-radius:4px; font-size:12px; font-weight:700;">Ativa</span></td>
@@ -1135,7 +1160,7 @@ async function carregarOfertasAdmin() {
     `).join('');
   } catch (e) {
     ofertasAgrupadasAdmin=[];tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:red;">Erro: ${escapeHtml(e.message)}</td></tr>`;
-  }
+  }finally{atualizarSelecaoOfertasAdmin();}
 }
 
 async function removerOfertaGrupo(indice) {
