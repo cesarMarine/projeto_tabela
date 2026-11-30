@@ -1487,6 +1487,19 @@ function renderInformacoesItem(it, mostrarCodigo = true) {
   return detalhes.length ? `<div class="item-especificacoes">${detalhes.join('')}</div>` : '';
 }
 
+function numeracaoEmpate(it){
+  let attrs=it.atributos||it.atributos_json||{};for(let i=0;i<2&&typeof attrs==='string';i++){try{attrs=JSON.parse(attrs);}catch{attrs={};}}if(!attrs||typeof attrs!=='object')attrs={};
+  const normal=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
+  const numero=v=>{const s=String(v??'').trim().replace(/^(?:N[º°O.]?|NUMERO|TAMANHO|TAM\.?)\s*[:#]?\s*/i,'').trim();return /^\d{1,2}(?:\/0)?$/.test(s)?s:'';};
+  for(const chave of ['TAMANHO','NUMERO','Nº','N°','N.','TAMANHO (Nº)','TAMANHO (NUMERO)']){const k=Object.keys(attrs).find(k=>normal(k)===chave);if(k!=null){const n=numero(attrs[k]);if(n)return n;}}
+  const modelo=Object.keys(attrs).find(k=>normal(k)==='MODELO');if(modelo){const n=numero(attrs[modelo]);if(n)return n;}
+  for(const texto of [it.descricao_sistema,it.descricao,it.subgrupo]){
+    const s=normal(texto||'').replace(/\b(?:C\s*\/|CX\s*C\s*\/|PCT\s*C\s*\/)\s*\d+\b/g,'').trim();
+    const explicito=s.match(/(?:\bN[º°O.]|#|\bTAM(?:ANHO)?\.?)\s*(\d{1,2}(?:\/0)?)(?=\s|$)/i),final=s.match(/(?:^|\s)(\d{1,2}(?:\/0)?)\s*$/);
+    if(explicito||final)return (explicito||final)[1];
+  }
+  return '';
+}
 function analisarAnzol(it) {
   let attrs = it.atributos || {};
   if (typeof attrs === 'string') { try { attrs = JSON.parse(attrs); } catch (e) { attrs = {}; } }
@@ -1513,6 +1526,8 @@ function analisarAnzol(it) {
     const qStr = String(qtd).trim();
     qtdFormatada = qStr.toUpperCase().includes('C/') || qStr.toUpperCase().includes('UN') ? qStr : `C/ ${qStr}`;
   }
+  const terminal=/EMPATE|GIRADOR|SNAP|SPLIT\s*RING|SOLID\s*RING|ARGOLA|LUVA|CABO DE A[CÇ]O/i.test([it.grupo,it.subgrupo,it.descricao_sistema].join(' '));
+  if(terminal)numero=numeracaoEmpate(it)||'—';
   return { numero, qtd: qtdFormatada };
 }
 
@@ -2014,6 +2029,7 @@ function renderizar() {
 
       if (nomeFam.includes('VARA')) tipo = 'vara';
       else if (nomeFam.includes('LINHA')) tipo = 'linha';
+      else if (/SPLIT\s*RING|SOLID\s*RING|ARGOLA/.test(nomeFam)) tipo = 'anzol';
       else if (nomeFam.includes('ISCA') || attrs.includes('CORES') || attrs.includes('COR')) tipo = 'isca';
       else if (nomeFam.includes('ANZOL') || nomeFam.includes('GARAT') || grupoItem.includes('GARAT') || 
                nomeFam.includes('SABIKI') || grupoItem.includes('SABIKI') || nomeFam.includes('EMPATE') || 
