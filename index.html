@@ -568,9 +568,10 @@
 .card-oferta{border-color:#d5e3ef}.card-oferta .selo-desconto{background:#034697;border-color:#06449a;color:#deff29;box-shadow:none}.card-oferta .selo-oferta{background:#dfff37;color:#063d7d}.card-oferta .corpo-oferta{background:#fff}.card-oferta .metragem-oferta{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#edf5ff;border:1px solid #d2e4f7;border-left:3px solid #0755aa;padding:7px 9px;border-radius:5px;margin:4px 0 9px;color:#06457f}.metragem-oferta>span{font-size:9px;font-weight:750;letter-spacing:.5px}.metragem-oferta>strong{font-size:19px;font-weight:900;white-space:nowrap;line-height:1.1}
 @media(max-width:800px){.campanha-fim-ano{grid-template-columns:1fr .8fr;gap:15px;padding:20px 22px 45px}.campanha-marca h1{font-size:clamp(29px,5.5vw,47px)}.campanha-mensagem{grid-column:1/-1;grid-row:2;display:flex;align-items:center;justify-content:space-between;gap:15px;text-align:left}.campanha-mensagem p{margin:0;font-size:14px}.campanha-mensagem p br{display:none}.campanha-mensagem p strong{margin:0 4px;font-size:1em}.campanha-desconto{grid-column:2;grid-row:1}.campanha-desconto>strong{font-size:88px;letter-spacing:-5px}.campanha-desconto>b{font-size:24px;margin-right:4px}.campanha-desconto>span{font-size:8px}.campanha-condicoes{font-size:7px;left:12px;right:12px}}
 @media(max-width:450px){.campanha-fim-ano{margin:8px;padding:18px 14px 43px;gap:12px;border-radius:9px}.campanha-exclusiva{font-size:7px;letter-spacing:.6px}.campanha-marca h1{font-size:29px;padding:7px}.campanha-marca img{width:120px;height:32px}.campanha-selecao{font-size:9px}.campanha-desconto>strong{font-size:74px}.campanha-desconto>span{font-size:7px;letter-spacing:.2px}.campanha-desconto>b{font-size:21px}.campanha-mensagem{gap:8px}.campanha-mensagem p{font-size:11px}.campanha-mensagem a{padding:9px 10px;font-size:9px;gap:6px}.metragem-oferta>strong{font-size:17px}}
-.campanha-assinatura{font-size:32px;font-weight:950;letter-spacing:-1.3px;font-style:italic;line-height:1.1;color:#fff;margin-top:8px}.campanha-assinatura span{display:inline-block;font-size:10px;letter-spacing:1px;margin-left:5px;font-style:normal}
 .card-oferta .bloco-preco-balcao{background:#f0f6fd;border-color:#bfd5ed}.card-oferta .bloco-preco-balcao .txt-por{color:#074a89}.card-oferta .btn-add-primeiro{background:#0753a4;color:#fff}.card-oferta .btn-add-primeiro:hover{background:#043e7e}.card-oferta .qtd-oferta-wrap button{background:#0753a4;color:#fff}
-@media(max-width:450px){.campanha-assinatura{font-size:25px}.campanha-assinatura span{font-size:8px;margin-left:2px}}
+.campanha-marca .campanha-logo{display:block;min-height:42px;margin-top:6px}.campanha-marca .campanha-logo img{display:block;width:180px;height:42px;margin:0;filter:grayscale(1) invert(1) brightness(3);mix-blend-mode:screen;object-fit:contain}.campanha-logo b{font-size:31px;font-weight:950;font-style:italic;letter-spacing:-1px;color:white}.campanha-prazo{margin:15px auto 0;max-width:255px;padding-top:11px;border-top:1px solid #70a0db66}.campanha-prazo>span{display:block;font-size:8px;font-weight:800;letter-spacing:1px;color:#e2ff36;margin-bottom:6px}.campanha-relogio{display:flex;justify-content:center;gap:6px}.campanha-relogio>div{min-width:42px;flex:1;padding:6px 4px;border:1px solid #6c98d366;border-radius:5px;background:#012f8533}.campanha-relogio b{display:block;color:#fff;font-size:22px;font-variant-numeric:tabular-nums;line-height:1;font-weight:850}.campanha-relogio small{display:block;color:#d7e9ff;font-size:8px;line-height:1.3;margin-top:4px}.campanha-prazo time{display:block;font-size:8px;line-height:1.5;color:#d5eaff;margin-top:7px}
+@media(max-width:800px){.campanha-mensagem{flex-wrap:wrap;justify-content:space-between}.campanha-prazo{flex:1 0 100%;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:3px 12px;margin:0;max-width:none;padding-top:9px}.campanha-prazo>span{margin:0;font-size:8px}.campanha-prazo time{grid-column:1;margin:0;font-size:8px}.campanha-relogio{grid-column:2;grid-row:1/3;gap:4px}.campanha-relogio>div{min-width:30px;padding:5px 3px}.campanha-relogio b{font-size:19px}.campanha-marca .campanha-logo{min-height:32px}.campanha-marca .campanha-logo img{width:140px;height:32px}}
+@media(max-width:450px){.campanha-relogio b{font-size:17px}.campanha-relogio>div{min-width:27px}.campanha-prazo{gap:3px 7px}.campanha-marca .campanha-logo img{width:125px;height:30px}.campanha-prazo>span{font-size:7px;letter-spacing:.4px}.campanha-prazo time{font-size:7px}}
 </style>
 </head>
 <body>
@@ -2082,11 +2083,27 @@ function cabecalhoOfertas(ofertas=[]) {
   if(!percentuais.length)return '<section class="ofertas-cabecalho" aria-label="Ofertas do catálogo"><h1>Ofertas</h1><p>Confira os produtos disponíveis e as condições atuais.</p></section>';
   const maior=Math.max(...percentuais),variados=percentuais.some(p=>p!==maior),quantidade=new Set(ofertas.map(o=>String(o.codigo))).size;
   return `<section class="campanha-fim-ano" aria-label="Fim de ano Marine — produtos selecionados em oferta">
-    <div class="campanha-marca"><span class="campanha-exclusiva">EXCLUSIVO PARA SUA LOJA</span><h1>FIM <span>de</span> ANO</h1><b class="campanha-assinatura">MARINE <span>SPORTS</span></b><span class="campanha-selecao">${quantidade} produtos selecionados</span></div>
-    <div class="campanha-mensagem"><p>A ÚLTIMA GRANDE<br><strong>OPORTUNIDADE</strong><br>DO ANO!</p><a href="#ofertasLista">APROVEITAR OFERTAS <span aria-hidden="true">↘</span></a></div>
+    <div class="campanha-marca"><span class="campanha-exclusiva">EXCLUSIVO PARA SUA LOJA</span><h1>FIM <span>de</span> ANO</h1><span class="campanha-logo"><img src="https://gpzqzwrqndawhhglycat.supabase.co/storage/v1/object/public/icones_area_trabalho/MARINE.JPG" alt="Marine" width="180" height="42" onerror="this.hidden=true;this.nextElementSibling.hidden=false;"><b hidden>MARINE</b></span><span class="campanha-selecao">${quantidade} produtos selecionados</span></div>
+    <div class="campanha-mensagem"><p>A ÚLTIMA GRANDE<br><strong>OPORTUNIDADE</strong><br>DO ANO!</p><a href="#ofertasLista">APROVEITAR OFERTAS <span aria-hidden="true">↘</span></a>
+      <div class="campanha-prazo" id="campanhaPrazo"><span id="campanhaPrazoStatus">A CAMPANHA TERMINA EM</span><div class="campanha-relogio" role="timer" aria-live="off" aria-label="Tempo restante da campanha"><div><b data-tempo-campanha="dias">--</b><small>dias</small></div><div><b data-tempo-campanha="horas">--</b><small>horas</small></div><div><b data-tempo-campanha="minutos">--</b><small>min</small></div><div><b data-tempo-campanha="segundos">--</b><small>seg</small></div></div><time datetime="2026-12-18T23:59:59-03:00">Até 18/12, às 23h59 · Brasília</time></div>
+    </div>
     <div class="campanha-desconto"><span>${variados?'ATÉ':'PRODUTOS SELECIONADOS'}</span><strong>${String(maior).replace('.',',')}<sup>%</sup></strong><b>OFF</b></div>
     <small class="campanha-condicoes">Condições para clientes B2B Marine. Descontos nos produtos selecionados, não cumulativos e enquanto durarem os estoques. Consulte seu vendedor.</small>
   </section>`;
+}
+function getFimCampanhaFimAno(){return new Date('2026-12-18T23:59:59-03:00');}
+function atualizarRelogioCampanha(){
+  const prazo=document.getElementById('campanhaPrazo');if(!prazo)return false;
+  const restante=Math.max(0,getFimCampanhaFimAno().getTime()-Date.now()),total=Math.floor(restante/1000),valores={dias:Math.floor(total/86400),horas:Math.floor(total%86400/3600),minutos:Math.floor(total%3600/60),segundos:total%60};
+  for(const [nome,valor]of Object.entries(valores)){const e=prazo.querySelector('[data-tempo-campanha="'+nome+'"]');if(e)e.textContent=String(valor).padStart(2,'0');}
+  document.getElementById('campanhaPrazoStatus').textContent=restante>0?'A CAMPANHA TERMINA EM':'CAMPANHA ENCERRADA';
+  return restante>0;
+}
+let temporizadorCampanhaFimAno=null;
+function iniciarRelogioCampanha(){
+  if(temporizadorCampanhaFimAno){clearInterval(temporizadorCampanhaFimAno);temporizadorCampanhaFimAno=null;}
+  if(!atualizarRelogioCampanha())return;
+  temporizadorCampanhaFimAno=setInterval(()=>{if(!atualizarRelogioCampanha()){clearInterval(temporizadorCampanhaFimAno);temporizadorCampanhaFimAno=null;}},1000);
 }
 function renderOfertas() {
   const cont = document.getElementById('conteudo');
@@ -2217,7 +2234,7 @@ function renderOfertas() {
     ${ofertasRender.length?cabecalhoOfertas(ofertasRender):'<div class="ofertas-vazio">Nenhuma oferta disponível no momento.</div>'}
     ${filtrosHtml}
     <div class="grade-ofertas" id="ofertasLista">${htmlCards || '<div class="ofertas-vazio">Nenhuma oferta neste grupo.</div>'}</div>`;
-
+  iniciarRelogioCampanha();
 
 }
 function setFiltroOferta(grupo) {
