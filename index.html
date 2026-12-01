@@ -2143,10 +2143,6 @@ function renderOfertas() {
     const calc = calcularValoresProduto(item.preco_base, item.codigo);
     const q = carrinho[item.codigo] ? carrinho[item.codigo].qtd : 0;
 
-    const imgHtml = item.imagem_oferta && item.imagem_oferta.trim() !== ''
-      ? `<img src="${item.imagem_oferta}" alt="${escapeHtml(item.subgrupo)}" onerror="this.onerror=null; this.parentElement.innerHTML='🖼️';">`
-      : '🖼️';
-
     // 👇 AQUI ESTÁ A MÁGICA: Puxa as variações exatamente como na vitrine 👇
     const itemBruto = todosItens.find(i => i.codigo === String(item.codigo));
     let nomeOferta = item.subgrupo;
@@ -2194,6 +2190,21 @@ function renderOfertas() {
         detalheOferta = info.medida || '';
       }
     }
+    // Bolsas compartilham o subgrupo do scraping, mas cada código tem seu modelo.
+    const catOferta = mapaCatalogoCache.get(String(item.codigo)) || {};
+    const ehBolsaOferta = /BOLSA|MOCHILA/i.test([item.subgrupo,catOferta.descricao_sistema,itemBruto?.descricao_sistema].join(' '));
+    if (ehBolsaOferta) {
+      let attrs = itemBruto?.atributos || catOferta.atributos_json || catOferta.atributos || {};
+      for (let n=0;n<2 && typeof attrs==='string';n++) { try { attrs=JSON.parse(attrs); } catch { attrs={}; } }
+      if (!attrs || typeof attrs!=='object' || Array.isArray(attrs)) attrs={};
+      const modelo = String(attrs.Modelo || attrs.MODELO || '').trim();
+      const descricaoCodigo = String(catOferta.descricao_sistema || itemBruto?.descricao_sistema || '').trim();
+      nomeOferta = descricaoCodigo || (modelo ? `BOLSA ${modelo}` : item.subgrupo);
+      detalheOferta = [modelo ? `Modelo: ${modelo}` : '', detalheOferta].filter(Boolean).join(' • ');
+    }
+    const imgHtml = item.imagem_oferta && item.imagem_oferta.trim() !== ''
+      ? `<img src="${item.imagem_oferta}" alt="${escapeHtml(nomeOferta)}" onerror="this.onerror=null; this.parentElement.innerHTML='🖼️';">`
+      : '🖼️';
     if(!metragemOferta&&/LINHA/i.test(item.grupo||''))metragemOferta=analisarLinha({...item,descricao_sistema:mapaCatalogoCache.get(String(item.codigo))?.descricao_sistema,atributos:mapaCatalogoCache.get(String(item.codigo))?.atributos_json}).metragem;
     // 👆 FIM DA MÁGICA 👆
 
@@ -2219,6 +2230,7 @@ function renderOfertas() {
           <div class="titulo-prod" style="min-height: 2.8em;">
             ${escapeHtml(nomeOferta)}
             ${detalheOferta ? `<div style="font-size: 0.65rem; color: #64748b; font-weight: 700; margin-top: 4px;">${escapeHtml(detalheOferta)}</div>` : ''}
+            ${ehBolsaOferta ? `<div style="font-size:0.65rem;color:#64748b;margin-top:4px">CÓD: ${escapeHtml(String(item.codigo))}</div>` : ''}
           </div>
           ${renderInformacoesItem(itemBruto)}
           <div class="bloco-preco-balcao">
