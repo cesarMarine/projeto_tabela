@@ -1056,10 +1056,29 @@ if (cliSalvo) {
 });
 
 function sairCliente() {
+  void sinalizarPresencaCliente(true);
   localStorage.removeItem('clienteLogadoB2B');
   localStorage.removeItem('acrescimoB2B');
   window.location.reload();
 }
+
+let tokenPresencaCliente = '', enviandoPresencaCliente = false, ultimaInteracaoCliente = Date.now();
+async function sinalizarPresencaCliente(encerrando = false) {
+  if (!clienteLogado?.cnpj || enviandoPresencaCliente) return;
+  const visivel = !encerrando && !document.hidden;
+  if (!visivel && !tokenPresencaCliente) return;
+  enviandoPresencaCliente = true;
+  try {
+    const montando = visivel && Date.now()-ultimaInteracaoCliente < 180000 && Object.values(carrinho).some(i=>Number(i.qtd)>0);
+    const r=await fetch('/api/cliente/presenca',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cnpj:clienteLogado.cnpj,token:tokenPresencaCliente,visivel,montando}),keepalive:!visivel,signal:AbortSignal.timeout(8000)});
+    const j=await r.json();if(j.ok)tokenPresencaCliente=visivel?(j.token||tokenPresencaCliente):'';
+  }catch{}finally{enviandoPresencaCliente=false;}
+}
+for(const evento of ['pointerdown','keydown'])document.addEventListener(evento,()=>{ultimaInteracaoCliente=Date.now();},{passive:true});
+document.addEventListener('visibilitychange',()=>{void sinalizarPresencaCliente();});
+window.addEventListener('pagehide',()=>{void sinalizarPresencaCliente(true);});
+window.addEventListener('DOMContentLoaded',()=>{void sinalizarPresencaCliente();});
+setInterval(()=>{void sinalizarPresencaCliente();},60000);
 
 let pedidoEmEdicaoId = null;
 let filaOperacoesPedido = Promise.resolve();
@@ -1651,6 +1670,7 @@ async function fazerLogin() {
     if (!j.ok) { erro.textContent = j.erro || 'Erro ao validar CNPJ.'; erro.style.display = 'block'; return; }
 
     clienteLogado = j.cliente;
+    void sinalizarPresencaCliente();
     
     // Captura a porcentagem de forma segura tratando todas as chaves possíveis do banco
 // Substitua:

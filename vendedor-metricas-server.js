@@ -68,24 +68,54 @@ async function paginar(criarConsulta) {
   }
 }
 
-export function registrarMetricasVendedor(app, supabase, relogio = () => new Date(), cache = criarCacheConsultas()) {
+export function resumirDesempenho({ pedidos, clientes, inicio, fim }) {
+  const limiteInicio = Date.parse(limitesDiaBrasilia(inicio).inicio), limiteFim = Date.parse(limitesDiaBrasilia(fim).fim);
+  const carteira = new Set(clientes.map(c => documento(c.cnpj)));
+  const enviados = pedidos.filter(p => carteira.has(documento(p.cnpj_cliente)) && String(p.status || '').trim().toUpperCase() === 'ENVIADO' && Date.parse(p.data_criacao) >= limiteInicio && Date.parse(p.data_criacao) < limiteFim);
+  const meses = new Map(), dias = new Map();
+  const centavos = p => Number.isFinite(Number(p.total)) ? Math.round(Number(p.total) * 100) : 0;
+  for (let mes = inicio.slice(0,7); mes <= fim.slice(0,7);) {
+    meses.set(mes, { mes, pedidos: 0, centavos: 0, clientes: new Set() });
+    const [a,m] = mes.split('-').map(Number);mes = new Date(Date.UTC(a,m,1)).toISOString().slice(0,7);
+  }
+  for (const p of enviados) {
+    const dia = dataBrasilia(new Date(p.data_criacao)), mes = meses.get(dia.slice(0,7));
+    mes.pedidos++;mes.centavos += centavos(p);mes.clientes.add(documento(p.cnpj_cliente));
+    const d = dias.get(dia) || { data: dia, pedidos: 0, centavos: 0 };d.pedidos++;d.centavos += centavos(p);dias.set(dia,d);
+  }
+  const valor = enviados.reduce((s,p) => s + centavos(p),0)/100;
+  const compradores = new Set(enviados.map(p => documento(p.cnpj_cliente))).size;
+  return { inicio, fim, pedidos: enviados.length, valor, ticket_medio: enviados.length ? valor/enviados.length : 0,
+    clientes_compraram: compradores, percentual_carteira: carteira.size ? compradores/carteira.size*100 : 0,
+    meses: [...meses.values()].reverse().map(m => ({ mes:m.mes,pedidos:m.pedidos,valor:m.centavos/100,clientes:m.clientes.size,ticket_medio:m.pedidos?m.centavos/100/m.pedidos:0 })),
+    dias: [...dias.values()].sort((a,b)=>b.data.localeCompare(a.data)).map(d=>({data:d.data,pedidos:d.pedidos,valor:d.centavos/100})) };
+}
+
+export function registrarMetricasVendedor(app, supabase, relogio = () => new Date(), cache = criarCacheConsultas(), obterPresenca = () => ({ clientes_ativos: 0, clientes_montando: 0, janela_minutos: 3 })) {
   app.get('/api/vendedor/:codigo/metricas', async (req, res) => {
     res.set('Cache-Control', 'no-store');
     const codigo = String(req.params.codigo || '').trim(), senha = req.get('x-vendedor-senha');
     if (!codigo || !senha) return res.status(401).json({ ok: false, erro: 'Entre novamente com código e senha.' });
     const agora = relogio(), data = req.query.data || dataBrasilia(agora);
+    const hoje = dataBrasilia(agora), inicio = req.query.inicio || hoje.slice(0,4)+'-01-01', fim = req.query.fim || hoje;
     let limites;
-    try { limites = limitesDiaBrasilia(data); }
-    catch { return res.status(400).json({ ok: false, erro: 'Escolha uma data válida.' }); }
+    try {
+      limites = limitesDiaBrasilia(data);limitesDiaBrasilia(inicio);limitesDiaBrasilia(fim);
+      if (inicio > fim || fim > hoje || (Date.parse(fim)-Date.parse(inicio))/86400000 > 731) throw new Error();
+    }
+    catch { return res.status(400).json({ ok: false, erro: 'Escolha datas válidas: início até fim, até hoje e no máximo 2 anos.' }); }
     try {
       const { data: vendedor, error: erroVendedor } = await supabase.from('vendedores').select('id').eq('codigo_representante', codigo).eq('ativo', 1).single();
       if (erroVendedor || !vendedor) return res.status(401).json({ ok: false, erro: 'Acesso inválido.' });
       const { data: acesso, error: erroAcesso } = await supabase.from('vendedores_acesso').select('senha').eq('vendedor_id', vendedor.id).single();
       if (erroAcesso || !acesso || acesso.senha !== senha) return res.status(401).json({ ok: false, erro: 'Acesso inválido.' });
 
-      const metricas = await cache.obter(`metricas:${codigo}:${data}`, 60000, async () => {
-      const clientes = await paginar(() => supabase.from('clientes').select('codigo,cnpj,nome_fantasia,razao_social,uf').eq('codigo_representante', codigo).order('cnpj'));
-      const pedidos = clientes.length ? await paginar(() => supabase.from('pedidos02').select('id,cnpj_cliente,total,status,data_criacao').eq('codigo_representante', codigo).order('id')) : [];
+      const metricas = await cache.obter(`metricas:${codigo}:${data}:${inicio}:${fim}`, 60000, async () => {
+      const {clientes,pedidos} = await cache.obter(`metricas:${codigo}:base`,60000,async()=>{
+        const clientes = await paginar(() => supabase.from('clientes').select('codigo,cnpj,nome_fantasia,razao_social,uf').eq('codigo_representante', codigo).order('cnpj'));
+        const pedidos = clientes.length ? await paginar(() => supabase.from('pedidos02').select('id,cnpj_cliente,total,status,data_criacao').eq('codigo_representante', codigo).order('id')) : [];
+        return {clientes,pedidos};
+      });
       const documentos = [...new Set(clientes.map(c => documento(c.cnpj)).filter(Boolean))];
       let logins = [], aparelhoDisponivel = true;
       const consultarLogins = async comDispositivo => {
@@ -103,9 +133,9 @@ export function registrarMetricasVendedor(app, supabase, relogio = () => new Dat
         if (!['42703', 'PGRST204'].includes(e?.code)) throw e;
         aparelhoDisponivel = false; logins = await consultarLogins(false);
       }
-        return { ...resumirMetricas({ clientes, pedidos, logins, data, agora }), aparelho_disponivel: aparelhoDisponivel };
+        return { ...resumirMetricas({ clientes, pedidos, logins, data, agora }), desempenho: resumirDesempenho({pedidos,clientes,inicio,fim}), aparelho_disponivel: aparelhoDisponivel };
       });
-      res.json({ ok: true, metricas });
+      res.json({ ok: true, metricas: {...metricas, presenca: obterPresenca(codigo)} });
     } catch { res.status(500).json({ ok: false, erro: 'Não foi possível carregar os indicadores. Tente novamente.' }); }
   });
 }

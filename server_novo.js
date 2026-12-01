@@ -100,6 +100,42 @@ async function prepararPrecosRascunho(req){
 }
 
 app.use(express.json({ limit: '100mb' }));
+// Presença temporária em memória: os sinais não geram linhas no Supabase.
+const presencasClientes = new Map();
+function limparPresencasClientes(agora = Date.now()) {
+  for (const [token,p] of presencasClientes) if (agora-p.em > 180000) presencasClientes.delete(token);
+}
+function obterPresencaVendedor(codigo) {
+  limparPresencasClientes();
+  const ativos = new Set(), montando = new Set();
+  for (const p of presencasClientes.values()) if (String(p.vendedor) === String(codigo)) {
+    ativos.add(p.cnpj);if(p.montando)montando.add(p.cnpj);
+  }
+  return {clientes_ativos:ativos.size,clientes_montando:montando.size,janela_minutos:3};
+}
+app.post('/api/cliente/presenca', async (req,res) => {
+  res.set('Cache-Control','no-store');
+  limparPresencasClientes();
+  const token = String(req.body?.token || ''), existente = presencasClientes.get(token);
+  if (req.body?.visivel === false) { if(existente)presencasClientes.delete(token);return res.json({ok:true}); }
+  const cnpj = String(req.body?.cnpj || '').replace(/\D/g,'');
+  if (!/^\d{14}$/.test(cnpj)) return res.status(400).json({ok:false,erro:'Cliente inválido.'});
+  try {
+    if(existente && existente.cnpj === cnpj) {
+      existente.em=Date.now();existente.montando=req.body.montando===true;
+      return res.json({ok:true,token});
+    }
+    if(presencasClientes.size>=10000)return res.status(503).json({ok:false});
+    const cliente = await cacheConsultas.obter(`vendedor:presenca:${cnpj}`,300000,async()=>{
+      const {data,error}=await supabase.from('clientes').select('cnpj,codigo_representante,ativo').eq('cnpj',cnpj).maybeSingle();
+      if(error)throw error;return data;
+    });
+    if(!cliente || cliente.ativo===0 || cliente.ativo===false)return res.status(401).json({ok:false});
+    const novoToken=monitorPedidosUUID();
+    presencasClientes.set(novoToken,{cnpj,vendedor:cliente.codigo_representante,em:Date.now(),montando:req.body.montando===true});
+    res.json({ok:true,token:novoToken});
+  }catch{res.status(503).json({ok:false});}
+});
 app.post(['/api/pedidos/autosave','/api/pedidos'],async(req,res,next)=>{
   try{await validarMultiplosVenda(req.body);await prepararPrecosRascunho(req);next();}catch(e){res.status(e.status||503).json({ok:false,precos:e.precos,erro:e.status?e.message:'Não foi possível validar o pedido. '+erroRotinaPrecos(e)});}
 });
@@ -107,7 +143,7 @@ app.use(express.static('.'));
 registrarInvalidacaoConsultas(app, cacheConsultas);
 registrarAgrupados(app, supabase);
 registrarSecoesFamilias(app, supabase);
-registrarMetricasVendedor(app, supabase, () => new Date(), cacheConsultas);
+registrarMetricasVendedor(app, supabase, () => new Date(), cacheConsultas, obterPresencaVendedor);
 registrarLeituraPedidosVendedor(app, supabase, cacheConsultas);
 
 app.get('/api/precos/versao',async(_req,res)=>{try{res.set('Cache-Control','no-store');res.json({ok:true,...await controlePrecosRascunhos()});}catch(e){res.status(503).json({ok:false,erro:erroRotinaPrecos(e)});}});

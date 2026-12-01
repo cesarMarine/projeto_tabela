@@ -148,6 +148,17 @@
     .card { padding:16px; }
     .form-novo-cliente { grid-template-columns:1fr; }
   }
+  #painelMetricasVendedor .met-desempenho { margin:20px 0;padding:18px;background:#fff;border:1px solid #dbe5ef;border-radius:12px; }
+  #painelMetricasVendedor.card > .met-grid, #painelMetricasVendedor.card .met-desempenho .met-grid {grid-template-columns:repeat(4,minmax(0,1fr));}
+  @media(max-width:900px){#painelMetricasVendedor.card > .met-grid, #painelMetricasVendedor.card .met-desempenho .met-grid {grid-template-columns:repeat(2,minmax(0,1fr));}}
+  #painelMetricasVendedor .met-desempenho thead { background:#0d3b66;color:#fff; }
+  #painelMetricasVendedor .met-desempenho th { color:#fff; }
+  #painelMetricasVendedor .met-desempenho td { padding:12px 10px; }
+  #painelMetricasVendedor .met-desempenho tbody tr:nth-child(even) { background:#f4f8fc; }
+  #painelMetricasVendedor .met-filtros select { padding:8px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#0d3b66; }
+  .pedidos-periodo {display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 16px;color:#475569;font-size:.85rem;}
+  .pedidos-periodo input {padding:8px;border:1px solid #cbd5e1;border-radius:6px;}
+  .pedidos-mes-titulo {background:#0d3b66;color:white;padding:12px 16px;border-radius:8px;margin:20px 0 12px;font-size:1rem;text-transform:capitalize;}
 </style>
 </head>
 <body>
@@ -286,9 +297,11 @@
         <select id="filtroFinalizacao" onchange="carregarPedidos(true)" style="padding:8px; margin-left:8px; border:1px solid #cbd5e1; border-radius:8px;">
           <option value="pendentes">Pendentes</option>
           <option value="finalizados">Finalizados</option>
+          <option value="enviados">Enviados (sem rascunhos)</option>
           <option value="todos">Todos</option>
         </select>
       </label>
+      <div class="pedidos-periodo"><label>De <input type="date" id="pedidosInicio" onchange="carregarPedidos(true)"></label><label>Até <input type="date" id="pedidosFim" onchange="carregarPedidos(true)"></label><button type="button" class="btn-toggle-detalhe" onclick="limparPeriodoPedidos()">Todas as datas</button><span>Os contadores acima mostram o total geral. A lista abaixo respeita as datas.</span></div>
       <div id="listaPedidos">
         <p style="text-align:center; color:#94a3b8; padding:20px;">Clique na aba para carregar os pedidos.</p>
       </div>
@@ -778,6 +791,16 @@ function ordenarPedidosVendedor(pedidos) {
   const data = p => Date.parse(p.data_atualizacao || p.atualizado_em || p.data_criacao) || 0;
   return [...pedidos].sort((a, b) => Number(rascunho(b)) - Number(rascunho(a)) || data(b) - data(a) || Number(b.id) - Number(a.id));
 }
+function mesPedidoVendedor(pedido) {
+  const d=new Date(pedido.data_criacao);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit'}).format(d):'';
+}
+function filtrarPedidosVendedor(inicio,fim) {
+  document.getElementById('pedidosInicio').value=inicio;document.getElementById('pedidosFim').value=fim;
+  mudarAba('pedidos');document.getElementById('filtroFinalizacao').value='enviados';
+}
+function limparPeriodoPedidos() {
+  document.getElementById('pedidosInicio').value='';document.getElementById('pedidosFim').value='';carregarPedidos(true);
+}
 
 async function carregarPedidos(apenasRender = false) {
   const container = document.getElementById('listaPedidos');
@@ -792,14 +815,21 @@ async function carregarPedidos(apenasRender = false) {
     }
     atualizarTotaisPedidos(pedidosCache);
     const filtro = document.getElementById('filtroFinalizacao').value;
-    const pedidosVisiveis = ordenarPedidosVendedor(pedidosCache).filter(p => filtro === 'todos' ||
-      (filtro === 'finalizados' ? p.finalizado_vendedor === true : p.finalizado_vendedor !== true));
+    const inicio=document.getElementById('pedidosInicio').value,fim=document.getElementById('pedidosFim').value;
+    if(inicio&&fim&&inicio>fim){container.innerHTML='<p>Escolha uma data inicial anterior à data final.</p>';return true;}
+    const pedidosVisiveis = ordenarPedidosVendedor(pedidosCache).filter(p => {
+      const d=new Date(p.data_criacao),dia=Number.isFinite(d.getTime())?new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(d):'';
+      return (!inicio||dia>=inicio)&&(!fim||dia<=fim)&&(filtro === 'todos' || (filtro === 'enviados' ? String(p.status||'').trim().toUpperCase()==='ENVIADO' : filtro === 'finalizados' ? p.finalizado_vendedor === true : p.finalizado_vendedor !== true));
+    }).sort((a,b)=>mesPedidoVendedor(b).localeCompare(mesPedidoVendedor(a)));
     if (pedidosVisiveis.length === 0) {
       container.innerHTML = '<p style="text-align:center; color:#94a3b8; padding:20px;">Nenhum pedido neste filtro.</p>';
       return true;
     }
 
-    container.innerHTML = pedidosVisiveis.map(p => {
+    container.innerHTML = pedidosVisiveis.map((p,indice) => {
+      const mes=mesPedidoVendedor(p),novoMes=indice===0||mesPedidoVendedor(pedidosVisiveis[indice-1])!==mes;
+      const tituloMes=mes?new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(mes+'-01T12:00:00Z')):'Sem data';
+      const cabecalhoMes=novoMes?`<h3 class="pedidos-mes-titulo">${escapeHtml(tituloMes)}</h3>`:'';
       const nomeCliente = p.nome_fantasia || p.razao_social || 'Cliente';
       const dataObj = new Date(p.data_criacao);
       const dataFormatada = dataObj.toLocaleDateString('pt-BR');
@@ -829,7 +859,7 @@ async function carregarPedidos(apenasRender = false) {
       }).join('');
 
       return `
-        <div class="pedido-card" style="border-left: 4px solid ${isRascunho ? '#f59e0b' : '#10b981'};">
+        ${cabecalhoMes}<div class="pedido-card" style="border-left: 4px solid ${isRascunho ? '#f59e0b' : '#10b981'};">
           <div class="pedido-summary" onclick="toggleDetalhesPedido(${p.id})">
             <div class="pedido-info-main">
               <span class="pedido-id">Pedido #${p.id}</span>
