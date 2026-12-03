@@ -293,6 +293,10 @@
     display: flex; flex-direction: column; position: relative;
     transition: transform 0.2s, box-shadow 0.2s;
   }
+  .card-oferta .vara-oferta-specs { display:flex;flex-direction:column;gap:5px;padding:8px;margin:6px 0 10px;background:#edf5ff;border:1px solid #d2e4f7;border-radius:6px; }
+  .vara-oferta-specs > div { display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap; }
+  .vara-oferta-specs span { font-size:10px;color:#526b83; }
+  .vara-oferta-specs strong { font-size:11px;color:#06457f;overflow-wrap:anywhere; }
   .card-oferta:hover {
     transform: translateY(-3px);
     box-shadow: 0 8px 24px rgba(0,0,0,0.15);
@@ -1621,6 +1625,21 @@ function analisarVara(it) {
   return { modeloJson, especificacoes };
 }
 
+function detalhesVaraOferta(it) {
+  let attrs = it.atributos || it.atributos_json || {};
+  for (let n=0;n<2 && typeof attrs==='string';n++) { try { attrs=JSON.parse(attrs); } catch { attrs={}; } }
+  if (!attrs || typeof attrs!=='object' || Array.isArray(attrs)) attrs={};
+  const normalizar=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const obter=chaves=>{for(const alvo of chaves){const entrada=Object.entries(attrs).find(([k,v])=>normalizar(k)===alvo && v!=null && typeof v!=='object' && String(v).trim());if(entrada)return String(entrada[1]).trim();}return '';};
+  let libragem=obter(['resistenciadalinha','libragem','resistencialb','resistencialbs','lbs','lb']);
+  if(!libragem) libragem=String(it.descricao_sistema||'').match(/\b\d+(?:[.,]\d+)?\s*(?:[-–]\s*\d+(?:[.,]\d+)?)?\s*(?:lbs?)\b/i)?.[0]||'';
+  const original=obter(['partes','numerodepartes','ndepartes','secoes']);
+  const texto=String(original).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  const numero=texto.match(/^(\d+)\s*(?:partes?|secoes?)?$/)?.[1];
+  const partes=numero==='1'||/^(inteira|inteirica|uma parte)$/.test(texto)?'Inteira (1 parte)':numero?`${Number(numero)} partes`:/^(duas partes|bipartida)$/.test(texto)?'2 partes':original;
+  return {libragem,partes};
+}
+
 function analisarLinha(it) {
   let attrs = it.atributos || it.atributos_json || {};
   for(let i=0;i<2&&typeof attrs==='string';i++){try{attrs=JSON.parse(attrs);}catch{attrs={};}}
@@ -2180,6 +2199,7 @@ function renderOfertas() {
     let nomeOferta = item.subgrupo;
     let detalheOferta = '';
     let metragemOferta = '';
+    let varaOferta = null;
 
     if (itemBruto) {
       const grupoUpper = (itemBruto.grupo || '').toUpperCase();
@@ -2194,6 +2214,7 @@ function renderOfertas() {
       } 
       else if (grupoUpper.includes('VARA')) {
         const info = analisarVara(itemBruto);
+        varaOferta = detalhesVaraOferta(itemBruto);
         // Pega o tamanho que está no nome ou nas specs
         const specs = info.especificacoes || {};
         const tamanho = specs['Tamanho (cm)'] || specs['Comprimento'] || specs['TAMANHO'] || '';
@@ -2264,6 +2285,7 @@ function renderOfertas() {
             ${detalheOferta ? `<div style="font-size: 0.65rem; color: #64748b; font-weight: 700; margin-top: 4px;">${escapeHtml(detalheOferta)}</div>` : ''}
             ${ehBolsaOferta ? `<div style="font-size:0.65rem;color:#64748b;margin-top:4px">CÓD: ${escapeHtml(String(item.codigo))}</div>` : ''}
           </div>
+          ${varaOferta ? `<div class="vara-oferta-specs"><div><span>Libragem</span><strong>${escapeHtml(varaOferta.libragem || 'Não informada')}</strong></div><div><span>Partes</span><strong>${escapeHtml(varaOferta.partes || 'Não informadas')}</strong></div></div>` : ''}
           ${renderInformacoesItem(itemBruto)}
           <div class="bloco-preco-balcao">
             <span class="txt-de">De: R$ ${fmtMoeda(calc.precoOriginal)}</span>
