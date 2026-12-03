@@ -2177,6 +2177,26 @@ app.post('/api/pedidos', async (req, res) => {
 
     const composicao = composicaoPedido(req.body);
     let pedidoId = id;
+    let recuperarRemovido = false;
+    if (pedidoId) {
+      const { data: vinculado, error: erroVinculo } = await supabase.from('pedidos02')
+        .select('id,cnpj_cliente').eq('id', pedidoId).maybeSingle();
+      if (erroVinculo) throw erroVinculo;
+      if (vinculado && String(vinculado.cnpj_cliente) !== String(cnpj_cliente)) {
+        return res.status(409).json({ ok: false, erro: 'O pedido não corresponde ao cliente conectado. Seu carrinho foi mantido.' });
+      }
+      if (!vinculado) {
+        const { data: existente, error: erroExistente } = await supabase.from('pedidos02')
+          .select('id').eq('cnpj_cliente', cnpj_cliente).eq('status', 'RASCUNHO')
+          .order('id', { ascending: false }).limit(1).maybeSingle();
+        if (erroExistente) throw erroExistente;
+        if (existente) return res.status(409).json({ ok: false, codigo: 'RASCUNHO_CONFLITO', rascunho_id: existente.id,
+          erro: 'O rascunho desta aba foi removido e existe outro rascunho salvo. Seu carrinho foi mantido.' });
+        pedidoId = null;
+        recuperarRemovido = true;
+        monitor.registrar('recuperando_rascunho_removido');
+      }
+    }
 
     monitor.etapa=pedidoId ? 'atualizar_cabecalho' : 'criar_cabecalho';
     if (pedidoId) {
@@ -2202,7 +2222,7 @@ app.post('/api/pedidos', async (req, res) => {
           ...composicao,
           cnpj_cliente, 
           codigo_representante, 
-          status, 
+          status: recuperarRemovido ? 'RASCUNHO' : status,
           total,
           data_criacao: new Date().toISOString()
         }])
@@ -2235,6 +2255,14 @@ app.post('/api/pedidos', async (req, res) => {
       if (errItens) throw errItens;
     }
 
+    // Na recuperação, só marcar como enviado depois de salvar todos os itens.
+    if (recuperarRemovido && String(status).toUpperCase() !== 'RASCUNHO') {
+      const { data: concluido, error: erroConclusao } = await supabase.from('pedidos02')
+        .update({ status }).eq('id', pedidoId).eq('cnpj_cliente', cnpj_cliente)
+        .eq('status', 'RASCUNHO').select('id').maybeSingle();
+      if (erroConclusao) throw erroConclusao;
+      if (!concluido) throw new Error('O rascunho recuperado mudou durante o envio. Seu carrinho foi mantido.');
+    }
     monitor.registrar('concluido');
     res.json({ ok: true, id: pedidoId, precos:req.precosAtualizados, mensagem: 'Gravado com sucesso!' });
   } catch (e) {

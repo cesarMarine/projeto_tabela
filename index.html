@@ -1708,6 +1708,7 @@ porcentagemAcrescimo = parseFloat(
 async function finalizarPedido() {
   return enfileirarOperacaoPedido(async () => {
   const itens = itensPedidoComAgrupados();
+  let idParaEnvio = pedidoEmEdicaoId;
   if (itens.length === 0) { alert('Seu carrinho está vazio.'); return; }
 
   if (!pedidoEmEdicaoId) {
@@ -1716,8 +1717,8 @@ async function finalizarPedido() {
       const j = await r.json();
       const rascunhoExistente = j.pedidos?.find(p => (p.status || '').toUpperCase() === 'RASCUNHO');
       if (rascunhoExistente) {
-        alert(`⚠️ Você já possui o Rascunho #${rascunhoExistente.id} em aberto! Clique no botão "📋 Pedidos" no topo para editá-lo ou excluí-lo antes de enviar um novo.`);
-        return;
+        if (!confirm(`Existe o rascunho #${rascunhoExistente.id} salvo. Deseja substituí-lo pelos itens que estão neste carrinho e enviar?\n\nCancelar mantém os dois conteúdos como estão, sem enviar nem excluir.`)) return;
+        idParaEnvio = rascunhoExistente.id;
       }
     } catch (e) { console.error("Erro ao validar rascunhos em aberto", e); }
   }
@@ -1726,20 +1727,31 @@ async function finalizarPedido() {
   if (!confirm(`Deseja finalizar e enviar este pedido no valor de R$ ${fmtMoeda(total)}?`)) return;
 
   try {
-    const r = await fetch('/api/pedidos', {
+    pedidoEmEdicaoId = idParaEnvio;
+    const dadosEnvio = {
+      ...dadosComposicaoAgrupados(),
+      id: pedidoEmEdicaoId,
+      cnpj_cliente: clienteLogado.cnpj,
+      codigo_representante: clienteLogado.representante,
+      status: 'ENVIADO',
+      total,
+      itens
+    };
+    const enviar = async () => {
+      const resposta = await fetch('/api/pedidos', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        ...dadosComposicaoAgrupados(),
-        id: pedidoEmEdicaoId,
-        cnpj_cliente: clienteLogado.cnpj,
-        codigo_representante: clienteLogado.representante,
-        status: 'ENVIADO',
-        total,
-        itens
-      })
-    });
-    const j = await r.json();
+        body: JSON.stringify(dadosEnvio)
+      });
+      return resposta.json();
+    };
+    let j = await enviar();
+    if (!j.ok && j.codigo === 'RASCUNHO_CONFLITO' && j.rascunho_id) {
+      if (!confirm(`O rascunho desta aba foi removido. Existe o rascunho #${j.rascunho_id} salvo. Deseja substituí-lo pelos itens deste carrinho e enviar?\n\nCancelar preserva seu carrinho, sem enviar nem excluir.`)) return;
+      pedidoEmEdicaoId = j.rascunho_id;
+      dadosEnvio.id = j.rascunho_id;
+      j = await enviar(); // Uma única tentativa, após confirmação explícita.
+    }
     if(j.precos)aplicarCotacaoCarrinho(j.precos);
     if (j.ok) {
       alert('✅ Pedido enviado com sucesso!');
