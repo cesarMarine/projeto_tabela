@@ -1516,7 +1516,7 @@ function renderInformacoesItem(it, mostrarCodigo = true) {
 function numeracaoEmpate(it){
   let attrs=it.atributos||it.atributos_json||{};for(let i=0;i<2&&typeof attrs==='string';i++){try{attrs=JSON.parse(attrs);}catch{attrs={};}}if(!attrs||typeof attrs!=='object')attrs={};
   const normal=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
-  const numero=v=>{const s=String(v??'').trim().replace(/^(?:N[º°O.]?|NUMERO|TAMANHO|TAM\.?)\s*[:#]?\s*/i,'').trim();return /^\d{1,2}(?:\/0)?$/.test(s)?s:'';};
+  const numero=v=>{const s=String(v??'').trim().replace(/^(?:N[º°O.]?|NUMERO|TAMANHO|TAM\.?)\s*[:#]?\s*/i,'').trim();return /^\d{1,2}(?:[.,]\d+|\/0)?$/.test(s)?s:'';};
   for(const chave of ['TAMANHO','NUMERO','Nº','N°','N.','TAMANHO (Nº)','TAMANHO (NUMERO)']){const k=Object.keys(attrs).find(k=>normal(k)===chave);if(k!=null){const n=numero(attrs[k]);if(n)return n;}}
   const modelo=Object.keys(attrs).find(k=>normal(k)==='MODELO');if(modelo){const n=numero(attrs[modelo]);if(n)return n;}
   for(const texto of [it.descricao_sistema,it.descricao,it.subgrupo]){
