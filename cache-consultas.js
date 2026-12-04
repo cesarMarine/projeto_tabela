@@ -37,6 +37,9 @@ export function registrarInvalidacaoConsultas(app, cache) {
       res.once('finish', () => {
         // Inclusive falhas: uma operacao parcial pode ter gravado dados antes do erro.
         const rota = req.path;
+        if (rota === '/api/registrar-login') {
+          cache.invalidarPrefixo('metricas:');
+        }
         if (/^\/api\/(importar\/(sistema|scraping)|familias(?:\/|$)|ofertas(?:\/|$)|acrescimos(?:\/|$)|admin\/(produtos|scraping-produtos|auditoria-produtos)(?:\/|$)|regras(?:\/|$))/.test(rota)) cache.invalidarPrefixo('publico:');
         if (/^\/api\/(pedidos(?:\/|$)|cliente\/[^/]+\/rascunhos\/|vendedor\/[^/]+\/pedidos\/|vincular(?:\/|$))/.test(rota)) {
           const codigo = req.body?.codigo_representante;
@@ -45,6 +48,7 @@ export function registrarInvalidacaoConsultas(app, cache) {
         }
         if (/^\/api\/(importar\/clientes|vendedor\/cliente(?:\/|$)|vendedores(?:\/|$))/.test(rota)) {
           cache.invalidarPrefixo('metricas:'); cache.invalidarPrefixo('vendedor:');
+          cache.invalidarPrefixo('carteira-acessos:');
         }
       });
     }

@@ -4,7 +4,7 @@ import { identificarDispositivo } from './acessos-dispositivo.js';
 import { detectarDestaques, codigoNovidades } from './novidades-regras.js';
 import { registrarAgrupados, composicaoPedido } from './agrupados-server.js';
 import { registrarSecoesFamilias } from './familias-secoes-server.js';
-import { registrarMetricasVendedor } from './vendedor-metricas-server.js';
+import { registrarMetricasVendedor, lerCarteiraComAcessos } from './vendedor-metricas-server.js';
 import { criarFilaPedidos } from './pedidos-concorrencia.js';
 import { prepararClientes, importarClientesProtegidos } from './clientes-importacao.js';
 import { criarCacheConsultas, registrarInvalidacaoConsultas } from './cache-consultas.js';
@@ -107,11 +107,13 @@ function limparPresencasClientes(agora = Date.now()) {
 }
 function obterPresencaVendedor(codigo) {
   limparPresencasClientes();
-  const ativos = new Set(), montando = new Set();
+  const clientes = new Map();
   for (const p of presencasClientes.values()) if (String(p.vendedor) === String(codigo)) {
-    ativos.add(p.cnpj);if(p.montando)montando.add(p.cnpj);
+    const anterior=clientes.get(p.cnpj);
+    const atual={cnpj:p.cnpj,ultimo_sinal:new Date(p.em).toISOString(),montando:p.montando,itens:p.itens||[]};
+    if(!anterior || (p.montando && !anterior.montando) || (p.montando===anterior.montando && atual.ultimo_sinal>anterior.ultimo_sinal))clientes.set(p.cnpj,atual);
   }
-  return {clientes_ativos:ativos.size,clientes_montando:montando.size,janela_minutos:3};
+  return {clientes_ativos:clientes.size,clientes_montando:[...clientes.values()].filter(c=>c.montando).length,janela_minutos:3,clientes:[...clientes.values()]};
 }
 app.post('/api/cliente/presenca', async (req,res) => {
   res.set('Cache-Control','no-store');
@@ -120,9 +122,13 @@ app.post('/api/cliente/presenca', async (req,res) => {
   if (req.body?.visivel === false) { if(existente)presencasClientes.delete(token);return res.json({ok:true}); }
   const cnpj = String(req.body?.cnpj || '').replace(/\D/g,'');
   if (!/^\d{14}$/.test(cnpj)) return res.status(400).json({ok:false,erro:'Cliente inválido.'});
+  const itens=(Array.isArray(req.body?.itens)?req.body.itens:[]).slice(0,100).map(i=>({
+    codigo:String(i?.codigo||'').slice(0,40),descricao:String(i?.descricao||'').slice(0,180),
+    quantidade:Math.min(1000000,Math.max(0,Math.floor(Number(i?.quantidade)||0)))
+  })).filter(i=>i.codigo && i.quantidade>0);
   try {
     if(existente && existente.cnpj === cnpj) {
-      existente.em=Date.now();existente.montando=req.body.montando===true;
+      existente.em=Date.now();existente.montando=req.body.montando===true;existente.itens=itens;
       return res.json({ok:true,token});
     }
     if(presencasClientes.size>=10000)return res.status(503).json({ok:false});
@@ -132,7 +138,7 @@ app.post('/api/cliente/presenca', async (req,res) => {
     });
     if(!cliente || cliente.ativo===0 || cliente.ativo===false)return res.status(401).json({ok:false});
     const novoToken=monitorPedidosUUID();
-    presencasClientes.set(novoToken,{cnpj,vendedor:cliente.codigo_representante,em:Date.now(),montando:req.body.montando===true});
+    presencasClientes.set(novoToken,{cnpj,vendedor:cliente.codigo_representante,em:Date.now(),montando:req.body.montando===true,itens});
     res.json({ok:true,token:novoToken});
   }catch{res.status(503).json({ok:false});}
 });
@@ -1943,45 +1949,8 @@ app.get('/api/vendedor/:codigo/clientes-logins', async (req, res) => {
   try {
     const { codigo } = req.params;
     
-    // 1. Busca os clientes do vendedor
-    const { data: clientes, error: errCli } = await supabase
-      .from('clientes')
-      .select('*')
-      .eq('codigo_representante', codigo);
-      
-    if (errCli) throw errCli;
-
-    // 2. Busca logins dos últimos 7 dias
-    const dataLimite = new Date();
-    dataLimite.setDate(dataLimite.getDate() - 7);
-    
-    const { data: logins, error: errLogins } = await supabase
-      .from('logins_clientes')
-      .select('cnpj, data_login')
-      .gte('data_login', dataLimite.toISOString())
-      .order('data_login', { ascending: false });
-
-    if (errLogins) throw errLogins;
-
-    // 3. Cria um mapa de logins com CNPJ limpo (só números)
-    const ultimosLoginsMap = {};
-    (logins || []).forEach(l => {
-      const cnpjLimpo = String(l.cnpj || '').replace(/\D/g, '');
-      if (!ultimosLoginsMap[cnpjLimpo]) {
-        ultimosLoginsMap[cnpjLimpo] = l.data_login;
-      }
-    });
-
-    // 4. Cruza os dados limpando o CNPJ do cliente também
-    const clientesComLogins = (clientes || []).map(c => {
-      const cnpjLimpoCliente = String(c.cnpj || '').replace(/\D/g, '');
-      return {
-        ...c,
-        ultimo_login: ultimosLoginsMap[cnpjLimpoCliente] || null
-      };
-    });
-
-    res.json({ ok: true, clientes: clientesComLogins });
+    const clientes = await lerCarteiraComAcessos(supabase, codigo, cacheConsultas);
+    res.json({ ok: true, clientes });
   } catch (e) {
     console.error('Erro na rota clientes-logins:', e);
     res.status(500).json({ ok: false, erro: e.message });

@@ -159,6 +159,21 @@
   .pedidos-periodo {display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 16px;color:#475569;font-size:.85rem;}
   .pedidos-periodo input {padding:8px;border:1px solid #cbd5e1;border-radius:6px;}
   .pedidos-mes-titulo {background:#0d3b66;color:white;padding:12px 16px;border-radius:8px;margin:20px 0 12px;font-size:1rem;text-transform:capitalize;}
+/* Acompanhamento da carteira: atividade primeiro, relatórios recolhidos. */
+#painelMetricasVendedor .pro-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:16px 0}
+#painelMetricasVendedor .pro-grid>button,#painelMetricasVendedor .pro-grid>div{font:inherit;text-align:left;background:#f4f8fc;color:#123e62;border:1px solid #ccdfed;border-top:4px solid #1767a0;border-radius:10px;padding:14px;cursor:pointer}
+#painelMetricasVendedor .pro-grid>button[aria-pressed=true]{background:#e0f0ff;border-color:#1767a0;box-shadow:0 0 0 1px #1767a0}
+#painelMetricasVendedor .pro-grid span{font-size:.78rem;display:block}#painelMetricasVendedor .pro-grid strong{display:block;font-size:1.7rem;margin-top:6px}
+#painelMetricasVendedor .pro-barra{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#painelMetricasVendedor .pro-barra h3{margin-right:auto}#painelMetricasVendedor .pro-barra select{padding:9px;border:1px solid #cbd5e1;border-radius:7px}
+#painelMetricasVendedor .pro-clientes{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:12px;margin-top:12px}
+#painelMetricasVendedor .pro-cliente{border:1px solid #dce6ee;border-left:4px solid #abc0d0;border-radius:10px;padding:14px;background:white;overflow-wrap:anywhere}
+#painelMetricasVendedor .pro-online{border-left-color:#1672c4}#painelMetricasVendedor .pro-montando{border-left-color:#15906b;background:#f1fcf8}
+#painelMetricasVendedor .pro-situacao{font-size:.73rem;padding:4px 8px;background:#e8f0f7;border-radius:14px;color:#174d77}
+#painelMetricasVendedor .pro-cliente button{margin-top:10px;display:block}#painelMetricasVendedor .pro-cliente li{font-size:.82rem;padding:5px 0}#painelMetricasVendedor .pro-cliente ul{padding-left:20px;max-height:260px;overflow:auto}
+#met-outros{margin-top:24px!important;background:#f8fafc;padding:16px;border:1px solid #e2e8f0;border-radius:10px}
+@media(max-width:1100px){#painelMetricasVendedor .pro-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:520px){#painelMetricasVendedor .pro-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#painelMetricasVendedor .pro-clientes{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -791,8 +806,12 @@ function ordenarPedidosVendedor(pedidos) {
   const data = p => Date.parse(p.data_atualizacao || p.atualizado_em || p.data_criacao) || 0;
   return [...pedidos].sort((a, b) => Number(rascunho(b)) - Number(rascunho(a)) || data(b) - data(a) || Number(b.id) - Number(a.id));
 }
+function dataPedidoVendedor(valor) {
+  if(typeof valor==='string' && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(valor) && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(valor))valor=valor.replace(' ','T')+'Z';
+  return new Date(valor);
+}
 function mesPedidoVendedor(pedido) {
-  const d=new Date(pedido.data_criacao);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit'}).format(d):'';
+  const d=dataPedidoVendedor(pedido.data_criacao);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit'}).format(d):'';
 }
 function filtrarPedidosVendedor(inicio,fim) {
   document.getElementById('pedidosInicio').value=inicio;document.getElementById('pedidosFim').value=fim;
@@ -818,7 +837,7 @@ async function carregarPedidos(apenasRender = false) {
     const inicio=document.getElementById('pedidosInicio').value,fim=document.getElementById('pedidosFim').value;
     if(inicio&&fim&&inicio>fim){container.innerHTML='<p>Escolha uma data inicial anterior à data final.</p>';return true;}
     const pedidosVisiveis = ordenarPedidosVendedor(pedidosCache).filter(p => {
-      const d=new Date(p.data_criacao),dia=Number.isFinite(d.getTime())?new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(d):'';
+      const d=dataPedidoVendedor(p.data_criacao),dia=Number.isFinite(d.getTime())?new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(d):'';
       return (!inicio||dia>=inicio)&&(!fim||dia<=fim)&&(filtro === 'todos' || (filtro === 'enviados' ? String(p.status||'').trim().toUpperCase()==='ENVIADO' : filtro === 'finalizados' ? p.finalizado_vendedor === true : p.finalizado_vendedor !== true));
     }).sort((a,b)=>mesPedidoVendedor(b).localeCompare(mesPedidoVendedor(a)));
     if (pedidosVisiveis.length === 0) {
@@ -831,7 +850,7 @@ async function carregarPedidos(apenasRender = false) {
       const tituloMes=mes?new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(mes+'-01T12:00:00Z')):'Sem data';
       const cabecalhoMes=novoMes?`<h3 class="pedidos-mes-titulo">${escapeHtml(tituloMes)}</h3>`:'';
       const nomeCliente = p.nome_fantasia || p.razao_social || 'Cliente';
-      const dataObj = new Date(p.data_criacao);
+      const dataObj = dataPedidoVendedor(p.data_criacao);
       const dataFormatada = dataObj.toLocaleDateString('pt-BR');
       const horaFormatada = dataObj.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
       
@@ -924,6 +943,16 @@ async function marcarFinalizacaoPedido(id, finalizado, botao) {
   }
 }
 
+async function abrirRascunhoVendedor(id) {
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('abaClientes').style.display='none';
+  document.getElementById('abaPedidos').style.display='block';
+  document.getElementById('filtroFinalizacao').value='todos';
+  document.getElementById('pedidosInicio').value='';document.getElementById('pedidosFim').value='';
+  await carregarPedidos();
+  const detalhe=document.getElementById(`detalhe-pedido-${Number(id)}`);
+  if(detalhe){detalhe.classList.add('aberto');detalhe.scrollIntoView({behavior:'smooth',block:'center'});}
+}
 function toggleDetalhesPedido(id) {
   const el = document.getElementById(`detalhe-pedido-${id}`);
   if (el) el.classList.toggle('aberto');
@@ -972,7 +1001,8 @@ function exportarPedidoExcel(pedidoId) {
     ["CÓDIGO", "COLUNA_B", "COLUNA_C", "COLUNA_D", "COLUNA_E", "DESCRIÇÃO", "", "QUANTIDADE", "PREÇO UNIT.", "VALOR TOTAL"]
   ];
 
-  (pedido.itens || []).forEach(it => {
+  [...(pedido.itens || [])].sort((a,b) => String(a.descricao||'').localeCompare(String(b.descricao||''),'pt-BR',{sensitivity:'base',numeric:true})
+    || String(a.codigo_produto||'').localeCompare(String(b.codigo_produto||''),'pt-BR',{numeric:true})).forEach(it => {
     const qtd = Number(it.quantidade) || 0;
     const unitario = Number(it.preco_final) || 0; 
     const totalItem = unitario * qtd;
@@ -1020,6 +1050,6 @@ document.getElementById('inputSenha').addEventListener('keypress', function(e) {
   if (e.key === 'Enter') fazerLogin();
 });
 </script>
-<script src="vendedor-metricas.js"></script>
+<script src="vendedor-metricas.js?v=20261203-carteira"></script>
 </body>
 </html>

@@ -343,8 +343,12 @@ let pedidosMetricasCache = [];
 function escaparMetrica(valor) {
   return String(valor ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
+function dataMetrica(valor) {
+  if(typeof valor==='string' && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(valor) && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(valor))valor=valor.replace(' ','T')+'Z';
+  return new Date(valor);
+}
 function diaBrasilia(valor) {
-  const data = new Date(valor);
+  const data = dataMetrica(valor);
   if (!Number.isFinite(data.getTime())) return '';
   const partes = new Intl.DateTimeFormat('en-US', {timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(data);
   const campo = tipo => partes.find(p => p.type === tipo).value;
@@ -434,7 +438,7 @@ function renderizarPedidosDia() {
   const busca = normalizar(document.getElementById('buscaPedidosDia').value.trim());
   const pedidos = pedidosMetricasCache.filter(p => diaBrasilia(p.data_criacao) === dia &&
     (!busca || normalizar([p.id,p.codigo_cliente,p.nome_cliente,p.razao_social,p.cnpj_cliente,p.codigo_representante,p.nome_vendedor].join(' ')).includes(busca)))
-    .sort((a,b) => new Date(b.data_criacao)-new Date(a.data_criacao));
+    .sort((a,b) => dataMetrica(b.data_criacao)-dataMetrica(a.data_criacao));
   const rascunho = p => (p.status || '').toUpperCase() === 'RASCUNHO';
   const enviados = pedidos.filter(p => !rascunho(p));
   const rascunhos = pedidos.filter(rascunho);
@@ -444,7 +448,7 @@ function renderizarPedidosDia() {
   document.getElementById('qtdRascunhosDia').textContent = rascunhos.length;
   document.getElementById('valorRascunhosDia').textContent = `R$ ${fmtMoeda(soma(rascunhos))}`;
   document.getElementById('listaPedidosDia').innerHTML = pedidos.length ? pedidos.map(p => `<tr>
-    <td><strong>#${escaparMetrica(p.id)}</strong><small>${new Date(p.data_criacao).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'})}</small></td>
+    <td><strong>#${escaparMetrica(p.id)}</strong><small>${dataMetrica(p.data_criacao).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'})}</small></td>
     <td><strong>${escaparMetrica(p.nome_cliente || p.razao_social || 'Cliente não localizado')}</strong><small>Cliente nº ${escaparMetrica(p.codigo_cliente || '—')} · ${escaparMetrica(p.cnpj_cliente || '')}</small></td>
     <td>${escaparMetrica(p.nome_vendedor || 'Nome não disponível')}<small>Código: ${escaparMetrica(p.codigo_representante || '—')}</small></td>
     <td>${escaparMetrica(p.uf || '—')}</td><td><span class="status-dia ${rascunho(p)?'rascunho':''}">${rascunho(p)?'Rascunho':'Enviado'}</span></td>
@@ -515,7 +519,7 @@ function renderizarTempoPedidos(pedidos) {
   }
   
   tbody.innerHTML = pedidos.map(p => {
-    const dataCriacao = new Date(p.data_criacao);
+    const dataCriacao = dataMetrica(p.data_criacao);
     const agora = new Date();
     // Calcula diferença em horas (simulando que o pedido foi montado desde a criação do rascunho)
     const diffHoras = Math.floor((agora - dataCriacao) / (1000 * 60 * 60));
@@ -552,7 +556,7 @@ function processarAcessos(logins, totalAcessos) {
   }
 
   logins.forEach(l => {
-    const dataAcesso = new Date(l.data_login);
+    const dataAcesso = dataMetrica(l.data_login);
     const diaStr = dataAcesso.toLocaleDateString('pt-BR', { timeZone:'America/Sao_Paulo', day: '2-digit', month: '2-digit' });
     if (contagemPorDia[diaStr] !== undefined) contagemPorDia[diaStr]++;
   });
@@ -615,7 +619,7 @@ function renderizarRascunhosRecentes(rascunhos) {
   const tbody = document.getElementById('listaRascunhosRecentes');
   if (!rascunhos.length) { tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;">Nenhum rascunho em aberto.</td></tr>'; return; }
   tbody.innerHTML = rascunhos.map(p => {
-    const dataCriacao = new Date(p.data_criacao); const hoje = new Date();
+    const dataCriacao = dataMetrica(p.data_criacao); const hoje = new Date();
     const diffHoras = Math.floor((hoje - dataCriacao) / (1000 * 60 * 60));
     let tempoStr = '';
     if (diffHoras < 1) tempoStr = 'Agora há pouco';
@@ -643,7 +647,7 @@ function renderizarUltimosLogins(logins) {
   const nomes={celular:'📱 Celular',computador:'💻 Computador',tablet:'Tablet',nao_identificado:'Não identificado'};
   if (!logins.length) { tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;">Nenhum acesso recente.</td></tr>'; return; }
   tbody.innerHTML = logins.map(l => {
-    const data=new Date(l.data_login);
+    const data=dataMetrica(l.data_login);
     const quando=Number.isFinite(data.getTime())?data.toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}):'—';
     return `<tr><td><strong>${escaparMetrica(l.nome_cliente || l.cnpj)}</strong><small style="display:block;">${escaparMetrica(l.cnpj)}</small></td><td>${escaparMetrica(l.uf||'—')}</td><td>${nomes[l.dispositivo]||nomes.nao_identificado}</td><td>${escaparMetrica(quando)}</td></tr>`;
   }).join('');

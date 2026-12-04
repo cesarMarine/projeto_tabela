@@ -1070,11 +1070,13 @@ let tokenPresencaCliente = '', enviandoPresencaCliente = false, ultimaInteracaoC
 async function sinalizarPresencaCliente(encerrando = false) {
   if (!clienteLogado?.cnpj || enviandoPresencaCliente) return;
   const visivel = !encerrando && !document.hidden;
+  if(visivel)void registrarAcessoDiario();
   if (!visivel && !tokenPresencaCliente) return;
   enviandoPresencaCliente = true;
   try {
     const montando = visivel && Date.now()-ultimaInteracaoCliente < 180000 && Object.values(carrinho).some(i=>Number(i.qtd)>0);
-    const r=await fetch('/api/cliente/presenca',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cnpj:clienteLogado.cnpj,token:tokenPresencaCliente,visivel,montando}),keepalive:!visivel,signal:AbortSignal.timeout(8000)});
+    const itens=visivel?Object.entries(carrinho).filter(([,i])=>Number(i.qtd)>0).slice(0,100).map(([codigo,i])=>({codigo,descricao:i.desc||i.descricao||buscarItem(codigo)?.desc||'',quantidade:i.qtd})):[];
+    const r=await fetch('/api/cliente/presenca',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cnpj:clienteLogado.cnpj,token:tokenPresencaCliente,visivel,montando,itens}),keepalive:!visivel,signal:typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function'?AbortSignal.timeout(8000):undefined});
     const j=await r.json();if(j.ok)tokenPresencaCliente=visivel?(j.token||tokenPresencaCliente):'';
   }catch{}finally{enviandoPresencaCliente=false;}
 }
@@ -1082,7 +1084,7 @@ for(const evento of ['pointerdown','keydown'])document.addEventListener(evento,(
 document.addEventListener('visibilitychange',()=>{void sinalizarPresencaCliente();});
 window.addEventListener('pagehide',()=>{void sinalizarPresencaCliente(true);});
 window.addEventListener('DOMContentLoaded',()=>{void sinalizarPresencaCliente();});
-setInterval(()=>{void sinalizarPresencaCliente();},60000);
+setInterval(()=>{void sinalizarPresencaCliente();},30000);
 
 let pedidoEmEdicaoId = null;
 let filaOperacoesPedido = Promise.resolve();
@@ -1705,12 +1707,7 @@ porcentagemAcrescimo = parseFloat(
 
     localStorage.setItem('clienteLogadoB2B', JSON.stringify(j.cliente));
 
-     // 👇 ADICIONE ESTA LINHA 👇
-    fetch('/api/registrar-login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ cnpj: j.cliente.cnpj, nome: j.cliente.nome, touch_points: navigator.maxTouchPoints || 0 })
-    }).catch(() => {});
+    void registrarAcessoDiario();
 
     localStorage.setItem('acrescimoB2B', porcentagemAcrescimo);
     configurarWhatsAppVendedor();
@@ -1838,35 +1835,31 @@ function receberOportunidadeNoCarrinho() {
   document.getElementById('painelCarrinho').classList.add('on');
 }
 
+const acessosRegistradosSessao = new Map();
+let registroAcessoEmAndamento = null;
 async function registrarAcessoDiario() {
-  if (!clienteLogado) return;
-  
-  const agora = new Date().getTime();
-  const ultimoAcesso = localStorage.getItem('ultimo_acesso_registrado');
-  
-  // Se nunca acessou ou se já passou 1 hora (3600000 ms) desde o último registro
-  if (!ultimoAcesso || (agora - parseInt(ultimoAcesso)) > 3600000) {
+  if (!clienteLogado?.cnpj) return;
+  if (registroAcessoEmAndamento) return registroAcessoEmAndamento;
+  const cliente=clienteLogado, agora=Date.now(), chave='ultimo_acesso_registrado:'+String(cliente.cnpj).replace(/\D/g,'');
+  let ultimo=acessosRegistradosSessao.get(chave)||0;
+  try { ultimo=Math.max(ultimo,Number(localStorage.getItem(chave))||0); } catch {}
+  const dia=valor=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date(valor));
+  if(ultimo && agora>=ultimo && agora-ultimo<3600000 && dia(agora)===dia(ultimo))return;
+  registroAcessoEmAndamento=(async()=>{
     try {
-      // Grava no banco de dados (rota de login já existente)
-      await fetch('/api/registrar-login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          cnpj: clienteLogado.cnpj, 
-          nome: clienteLogado.nome,
-          touch_points: navigator.maxTouchPoints || 0
-        })
+      const r=await fetch('/api/registrar-login',{
+        method:'POST',headers:{'Content-Type':'application/json'},signal:typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function'?AbortSignal.timeout(8000):undefined,
+        body:JSON.stringify({cnpj:cliente.cnpj,nome:cliente.nome,touch_points:navigator.maxTouchPoints||0})
       });
-      
-      // Atualiza a hora no navegador para não gravar de novo por 1 hora
-      localStorage.setItem('ultimo_acesso_registrado', agora);
-      
-    } catch (e) {
-      console.error('Erro ao registrar acesso:', e);
-    }
-  }
+      const j=await r.json();
+      if(!r.ok||!j.ok)throw new Error('Acesso ainda nao registrado.');
+      acessosRegistradosSessao.set(chave,agora);
+      try {localStorage.setItem(chave,String(agora));}catch{}
+    }catch { /* O proximo sinal tenta novamente; falhas nao sao marcadas como sucesso. */ }
+    finally {registroAcessoEmAndamento=null;}
+  })();
+  return registroAcessoEmAndamento;
 }
-
 
 async function verificarRascunhoPendente() {
   return enfileirarOperacaoPedido(async () => {

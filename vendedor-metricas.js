@@ -6,6 +6,7 @@
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const moeda = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const horario = (v, comData = false) => {
+    if(typeof v==='string' && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(v) && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(v))v=v.replace(' ','T')+'Z';
     if (!v || !Number.isFinite(Date.parse(v))) return 'Não informado';
     return new Intl.DateTimeFormat('pt-BR', { timeZone: zona, ...(comData ? { day: '2-digit', month: '2-digit' } : {}), hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date(v));
   };
@@ -13,6 +14,8 @@
   const el = id => painel.querySelector('#' + id);
   let vendedor = null, senha = '', dados = null, timer = null, versao = 0, emAndamento = null;
   let paginaAcessos = 0, paginaRascunhos = 0;
+  let filtroCarteira='dia', paginaCarteira=0;
+  let ultimaCargaCompleta=0;
   painel.innerHTML = `<style>
     #painelMetricasVendedor .met-barra { display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:space-between; }
     #painelMetricasVendedor .met-filtros { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
@@ -33,8 +36,12 @@
     @media(max-width:480px) { #painelMetricasVendedor .met-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } #painelMetricasVendedor .met-item { padding:10px; } #painelMetricasVendedor .met-item strong { font-size:1.1rem; } }
   </style>
   <div class="met-barra"><h2 style="margin:0;border:0;">Acompanhamento da minha carteira</h2><div class="met-filtros"><label for="met-data">Dia</label><input id="met-data" type="date"><button type="button" class="btn-toggle-detalhe" id="met-atualizar">Atualizar</button></div></div>
-  <small>Veja a atividade de agora, os pedidos recebidos no dia e seu resultado por mês. Atualiza a cada 2 minutos com a tela visível. Valores de pedidos enviados ainda não são faturamento.</small>
+  <small>Acompanhe seus clientes e abra os rascunhos para ver os produtos. Presença atualizada a cada 30 segundos; acessos e pedidos a cada 2 minutos, com esta tela visível.</small>
   <p id="met-status" role="status" aria-live="polite" style="font-size:.8rem;margin-top:10px;color:#475569;">Entre para consultar os indicadores.</p>
+  <div class="pro-grid" id="met-pro-cartoes"></div>
+  <div class="pro-barra"><h3>Minha carteira em movimento</h3><input id="met-pro-busca" type="search" placeholder="Buscar cliente por nome ou código" aria-label="Buscar cliente"><select id="met-pro-filtro" aria-label="Filtrar atividade dos clientes"><option value="dia">Acessaram no dia</option><option value="online">Catálogo aberto agora</option><option value="montando">Montando agora</option><option value="rascunhos">Com rascunho</option><option value="acessaram">Já acessaram</option><option value="nunca">Sem acesso registrado</option><option value="todos">Toda a carteira</option></select></div>
+  <small id="met-pro-contexto"></small><div id="met-pro-clientes" class="pro-clientes"></div><div id="met-pro-paginas" class="met-paginas"></div>
+  <details id="met-outros"><summary>Outros indicadores, resultados por mês e relatórios</summary>
   <div class="met-grid">
     <div class="met-item"><h3>Clientes com página aberta agora</h3><strong id="met-online">—</strong><small>Catálogo visível nos últimos 3 minutos. Contagem por cliente, sem repetir abas.</small></div>
     <div class="met-item"><h3>Montando pedido agora</h3><strong id="met-montando-agora">—</strong><small>Carrinho com itens e interação nos últimos 3 minutos. Precisa acessar o catálogo atualizado.</small></div>
@@ -62,9 +69,36 @@
   </section>
   <small>Acessos por tipo de aparelho no dia (cada acesso é contado):</small><div class="met-aparelhos" id="met-aparelhos"></div>
   <details><summary id="met-titulo-acessos">Clientes, horários e aparelhos</summary><small>O aparelho é o registrado no último acesso do cliente no dia escolhido. Registros antigos podem não ter essa informação.</small><div class="met-tabela"><table><thead><tr><th>Nº cliente</th><th>Cliente</th><th>Último acesso</th><th>Aparelho</th><th>Acessos no dia</th></tr></thead><tbody id="met-lista-acessos"></tbody></table></div><div class="met-paginas" id="met-paginas-acessos"></div></details>
-  <details><summary id="met-titulo-rascunhos">Rascunhos em aberto e última alteração</summary><div class="met-tabela"><table><thead><tr><th>Pedido</th><th>Cliente</th><th>Última alteração</th><th>Atividade</th><th>Valor</th></tr></thead><tbody id="met-lista-rascunhos"></tbody></table></div><div class="met-paginas" id="met-paginas-rascunhos"></div></details>`;
+  <details><summary id="met-titulo-rascunhos">Rascunhos em aberto e última alteração</summary><div class="met-tabela"><table><thead><tr><th>Pedido</th><th>Cliente</th><th>Última alteração</th><th>Atividade</th><th>Valor</th></tr></thead><tbody id="met-lista-rascunhos"></tbody></table></div><div class="met-paginas" id="met-paginas-rascunhos"></div></details></details>`;
   el('met-data').value = hoje();
   el('met-inicio').value = hoje().slice(0,4)+'-01-01';el('met-fim').value = hoje();
+  function renderizarCarteira() {
+    if(!dados)return;
+    const doc=v=>String(v||'').replace(/\D/g,''), numero=v=>Number.isFinite(Number(v))?Number(v):0;
+    const presentes=new Map((dados.presenca?.clientes||[]).map(c=>[doc(c.cnpj),c]));
+    const acessos=new Map((dados.acessos||[]).map(c=>[doc(c.cnpj),c]));
+    const carteira=(dados.carteira||[]).map(c=>{
+      const p=presentes.get(doc(c.cnpj)), acesso=acessos.get(doc(c.cnpj));
+      return {...c,presenca:p,acesso,ultimo:p?.ultimo_sinal||acesso?.ultimo_acesso||c.ultimo_acesso,
+        rascunhos:(dados.rascunhos||[]).filter(r=>doc(r.cnpj)===doc(c.cnpj))};
+    });
+    const nunca=carteira.filter(c=>!c.ultimo&&!c.acesso).length;
+    const acessaramHoje=dados.data===hoje()?new Set([...acessos.keys(),...presentes.keys()]).size:dados.clientes_acessaram;
+    const cards=[['online','Catálogo aberto',dados.presenca?.clientes_ativos||0],['montando','Montando agora',dados.presenca?.clientes_montando||0],['dia','Acessaram no dia',acessaramHoje],['rascunhos','Com rascunho',dados.clientes_com_rascunho],['nunca','Sem acesso registrado',nunca]];
+    el('met-pro-cartoes').innerHTML=cards.map(([f,n,v])=>`<button type="button" data-carteira-filtro="${f}" aria-pressed="${filtroCarteira===f}"><span>${n}</span><strong>${numero(v)}</strong></button>`).join('')+`<div><span>Pedidos enviados no dia</span><strong>${numero(dados.pedidos_enviados)}</strong><small>${esc(moeda(dados.valor_enviado))}</small></div>`;
+    const termo=String(el('met-pro-busca').value||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    const lista=carteira.filter(c=>{
+      const corresponde=({dia:!!c.acesso||(dados.data===hoje()&&!!c.presenca),online:!!c.presenca,montando:!!c.presenca?.montando,rascunhos:c.rascunhos.length>0,acessaram:!!c.ultimo||!!c.acesso,nunca:!c.ultimo&&!c.acesso,todos:true})[filtroCarteira];
+      return corresponde && `${c.codigo_cliente} ${c.nome_cliente}`.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(termo);
+    }).sort((a,b)=>Number(!!b.presenca?.montando)-Number(!!a.presenca?.montando)||Number(!!b.presenca)-Number(!!a.presenca)||String(b.ultimo||'').localeCompare(String(a.ultimo||''))||String(a.nome_cliente).localeCompare(String(b.nome_cliente),'pt-BR'));
+    paginaCarteira=Math.max(0,Math.min(paginaCarteira,Math.ceil(lista.length/12)-1));
+    el('met-pro-contexto').textContent=`${lista.length} cliente(s) neste filtro · Dia: ${dados.data.split('-').reverse().join('/')} · 00:00 a 23:59:59, Brasília. Presença é o sinal recebido nos últimos 3 minutos. Sem acesso registrado considera o histórico disponível.`;
+    el('met-pro-clientes').innerHTML=lista.slice(paginaCarteira*12,paginaCarteira*12+12).map(c=>{
+      const p=c.presenca,itens=p?.itens||[];
+      return `<article class="pro-cliente ${p?.montando?'pro-montando':p?'pro-online':''}"><div class="pro-barra"><strong>${esc(c.nome_cliente)}</strong><span class="pro-situacao">${p?.montando?'Montando pedido':p?'Catálogo aberto':c.rascunhos.length?'Rascunho em aberto':c.ultimo?'Já acessou':'Sem acesso registrado'}</span></div><small>Cliente ${esc(c.codigo_cliente)} · ${esc(c.uf||'')} · Último sinal/acesso: ${c.ultimo?esc(horario(c.ultimo,true)):'Sem registro'}</small>${c.acesso?`<small>Acessou no dia às ${esc(horario(c.acesso.ultimo_acesso))}</small>`:''}${itens.length?`<details><summary>Carrinho atual · ${itens.length}${itens.length===100?'+':''} produto(s)</summary><ul>${itens.map(i=>`<li><strong>${esc(i.quantidade)} ×</strong> ${esc(i.codigo)} · ${esc(i.descricao)}</li>`).join('')}</ul><small>Prévia do catálogo aberto; o rascunho salvo pode ainda estar sendo atualizado.</small></details>`:''}${c.rascunhos.map(r=>`<button type="button" class="btn-toggle-detalhe" data-abrir-rascunho="${esc(r.id)}">Ver itens do rascunho #${esc(r.id)} · ${esc(moeda(r.total))}</button>`).join('')}</article>`;
+    }).join('')||'<p>Nenhum cliente neste filtro.</p>';
+    el('met-pro-paginas').innerHTML=`<button type="button" data-carteira-pagina="-1" ${paginaCarteira===0?'disabled':''}>Anterior</button><span>${paginaCarteira+1} / ${Math.max(1,Math.ceil(lista.length/12))}</span><button type="button" data-carteira-pagina="1" ${paginaCarteira*12+12>=lista.length?'disabled':''}>Próxima</button>`;
+  }
   function renderizarDesempenho() {
     const p=dados.desempenho;if(!p)return;
     el('met-periodo-valor').textContent=moeda(p.valor);el('met-periodo-pedidos').textContent=p.pedidos;
@@ -97,22 +131,24 @@
     el('met-carteira').textContent = `${dados.clientes_acessaram} de ${dados.total_clientes} clientes da carteira · ${dados.total_acessos} acesso(s).`;
     el('met-abertos').textContent = `${dados.quantidade_rascunhos} rascunho(s) em aberto, de qualquer data.`;
     el('met-aparelhos').innerHTML = Object.entries(nomes).map(([id, nome]) => `<span>${nome}: <strong>${Number(dados.dispositivos[id]) || 0}</strong></span>`).join('');
-    tabelas();renderizarDesempenho();
+    tabelas();renderizarDesempenho();renderizarCarteira();
   }
-  function atualizar() {
+  function atualizar(opcoes) {
     if (!vendedor || document.hidden) return Promise.resolve();
     if (emAndamento) return emAndamento;
     const atual = ++versao, data = el('met-data').value, inicio = el('met-inicio').value, fim = el('met-fim').value;
+    const apenasPresenca=opcoes===true && dados && Date.now()-ultimaCargaCompleta<120000 && dados.data===data;
     el('met-atualizar').disabled = true; el('met-data').disabled = true;
     el('met-status').textContent = 'Atualizando indicadores…';
     emAndamento = (async () => {
       try {
-        const resposta = await fetch(`/api/vendedor/${encodeURIComponent(vendedor.codigo)}/metricas?data=${encodeURIComponent(data)}&inicio=${encodeURIComponent(inicio)}&fim=${encodeURIComponent(fim)}`, { cache: 'no-store', headers: { 'x-vendedor-senha': senha } });
+        const resposta = await fetch(`/api/vendedor/${encodeURIComponent(vendedor.codigo)}/metricas?data=${encodeURIComponent(data)}&inicio=${encodeURIComponent(inicio)}&fim=${encodeURIComponent(fim)}${apenasPresenca?'&presenca=1':''}`, { cache: 'no-store', headers: { 'x-vendedor-senha': senha },signal:typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function'?AbortSignal.timeout(15000):undefined });
         const j = await resposta.json();
         if (atual !== versao) return;
         if (!resposta.ok || !j.ok) throw new Error(j.erro || 'Falha ao atualizar os indicadores.');
-        dados = j.metricas; renderizar();
-        el('met-status').textContent = `Atualizado às ${horario(dados.atualizado_em)} · Brasília.`;
+        if(apenasPresenca){dados={...dados,presenca:j.presenca};}else{dados=j.metricas;ultimaCargaCompleta=Date.now();}
+        renderizar();
+        el('met-status').textContent = `${apenasPresenca?'Presença conferida':'Atualizado'} às ${horario(apenasPresenca?j.atualizado_em:dados.atualizado_em)} · Brasília. Pedidos e acessos: ${horario(dados.atualizado_em)}.`;
       } catch (e) {
         if (atual === versao) el('met-status').textContent = `${e.message} ${dados ? `Mantidos os dados de ${dados.data}, atualizados às ${horario(dados.atualizado_em)}.` : 'Use Atualizar para tentar novamente.'}`;
       } finally {
@@ -122,6 +158,8 @@
     return emAndamento;
   }
   el('met-atualizar').addEventListener('click', atualizar);
+  el('met-pro-busca').addEventListener('input',()=>{paginaCarteira=0;renderizarCarteira();});
+  el('met-pro-filtro').addEventListener('change',()=>{filtroCarteira=el('met-pro-filtro').value;paginaCarteira=0;renderizarCarteira();});
   el('met-aplicar-periodo').addEventListener('click', atualizar);
   for(const id of ['met-inicio','met-fim'])el(id).addEventListener('change',()=>{el('met-periodo').value='personalizado';});
   el('met-periodo').addEventListener('change',()=>{
@@ -132,6 +170,12 @@
   });
   el('met-data').addEventListener('change', () => { paginaAcessos = 0; paginaRascunhos = 0; atualizar(); });
   painel.addEventListener('click', e => {
+    const filtro=e.target.closest('[data-carteira-filtro]');
+    if(filtro){filtroCarteira=filtro.dataset.carteiraFiltro||filtro.dataset['carteira-filtro'];el('met-pro-filtro').value=filtroCarteira;paginaCarteira=0;renderizarCarteira();return;}
+    const pagina=e.target.closest('[data-carteira-pagina]');
+    if(pagina&&!pagina.disabled){paginaCarteira+=Number(pagina.dataset.carteiraPagina||pagina.dataset['carteira-pagina']);renderizarCarteira();return;}
+    const rascunho=e.target.closest('[data-abrir-rascunho]');
+    if(rascunho){window.abrirRascunhoVendedor?.(rascunho.dataset.abrirRascunho);return;}
     const mes=e.target.closest('[data-mes-vendedor]');
     if(mes && dados?.desempenho){
       const m=mes.dataset.mesVendedor,[a,n]=m.split('-').map(Number),p=dados.desempenho;
@@ -149,7 +193,7 @@
     iniciar(usuario, credencial) {
       vendedor = usuario; senha = credencial;
       if (timer) clearInterval(timer);
-      timer = setInterval(atualizar, 120000);
+      timer = setInterval(()=>atualizar(true), 30000);
       return atualizar();
     }, atualizar
   };
