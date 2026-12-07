@@ -1089,13 +1089,42 @@ setInterval(()=>{void sinalizarPresencaCliente();},30000);
 let pedidoEmEdicaoId = null;
 let filaOperacoesPedido = Promise.resolve();
 let rascunhoVerificadoNestaSessao = false;
+let revisaoRascunho = null, gravacaoAtualRascunho = null, assinaturaRascunhoSalva = '', rascunhoBloqueado = false;
+function assinaturaRascunho(){return JSON.stringify(carrinho);}
+function chaveCopiaRascunho(){return 'rascunho_protegido_b2b:'+String(clienteLogado?.cnpj||'');}
+function guardarCopiaRascunho(){
+  if(!clienteLogado||!rascunhoVerificadoNestaSessao)return;
+  try{localStorage.setItem(chaveCopiaRascunho(),JSON.stringify({cnpj:clienteLogado.cnpj,id:pedidoEmEdicaoId,revisao:revisaoRascunho,carrinho,gravacao:gravacaoAtualRascunho,pendente:assinaturaRascunho()!==assinaturaRascunhoSalva,em:Date.now()}));}catch(e){console.warn('Não foi possível guardar a cópia local do rascunho.');}
+}
+function dadosGravacaoRascunho(status){
+  const assinatura=JSON.stringify({status,itens:itensPedidoComAgrupados(),composicao:dadosComposicaoAgrupados()});
+  if(!gravacaoAtualRascunho||gravacaoAtualRascunho.assinatura!==assinatura)gravacaoAtualRascunho={assinatura,token:globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2)};
+  guardarCopiaRascunho();
+  return {revisao_rascunho:revisaoRascunho,gravacao_cliente:gravacaoAtualRascunho.token};
+}
+function confirmarGravacaoRascunho(j,assinaturaEnviada){
+  if(!Number.isSafeInteger(Number(j.revisao_rascunho))||j.revisao_rascunho==null)throw Error('O servidor precisa da atualização de salvamento protegido. Seus itens foram mantidos.');
+  pedidoEmEdicaoId=j.id;revisaoRascunho=Number(j.revisao_rascunho);rascunhoBloqueado=false;
+  assinaturaRascunhoSalva=assinaturaEnviada;guardarCopiaRascunho();
+}
+function confirmarExclusaoRascunho(id){
+  return confirm(`Deseja excluir o rascunho #${id} inteiro? Todos os itens serão removidos.`)&&confirm('CONFIRMAÇÃO FINAL: deseja realmente apagar esse rascunho e todos os seus itens? Cancelar mantém o pedido.');
+}
+window.addEventListener('online',()=>{if(rascunhoVerificadoNestaSessao&&!rascunhoBloqueado)void autosaveCarrinho();});
+window.addEventListener('pagehide',()=>{
+  guardarCopiaRascunho();
+  if(!clienteLogado||!rascunhoVerificadoNestaSessao||rascunhoBloqueado||isAutosaving||assinaturaRascunho()===assinaturaRascunhoSalva)return;
+  const itens=itensPedidoComAgrupados();if(!itens.length&&!pedidoEmEdicaoId)return;
+  const body=JSON.stringify({...dadosGravacaoRascunho('RASCUNHO'),...dadosComposicaoAgrupados(),id:pedidoEmEdicaoId,cnpj_cliente:clienteLogado.cnpj,codigo_representante:clienteLogado.representante,itens});
+  if(new Blob([body]).size<60000)void fetch('/api/pedidos/autosave',{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true}).catch(()=>{});
+});
 function enfileirarOperacaoPedido(operacao) {
   const atual = filaOperacoesPedido.then(operacao, operacao);
   filaOperacoesPedido = atual.catch(() => {});
   return atual;
 }
-async function excluirRascunhoCliente(idPedido) {
-  const r = await fetch(`/api/cliente/${encodeURIComponent(clienteLogado.cnpj)}/rascunhos/${encodeURIComponent(idPedido)}`, { method: 'DELETE' });
+async function excluirRascunhoCliente(idPedido,revisao) {
+  const r = await fetch(`/api/cliente/${encodeURIComponent(clienteLogado.cnpj)}/rascunhos/${encodeURIComponent(idPedido)}`, { method: 'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirmacao_dupla:true,revisao_rascunho:revisao}) });
   const j = await r.json();
   if (!r.ok || !j.ok) throw new Error(j.erro || 'Não foi possível excluir o rascunho.');
 }
@@ -1129,7 +1158,7 @@ async function abrirMeusPedidos() {
           <td style="padding:4px 0; font-size:0.75rem; text-align:right;">R$ ${fmtMoeda(it.preco_final)}</td>
         </tr>
       `).join('');
-      const jsonItens = escapeHtml(JSON.stringify({ itens: p.itens || [], composicao: p.composicao_agrupados }));
+      const jsonItens = escapeHtml(JSON.stringify({ itens: p.itens || [], composicao: p.composicao_agrupados,revisao:p.revisao_rascunho }));
 
       return `
         <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px; margin-bottom:12px;">
@@ -1147,7 +1176,7 @@ async function abrirMeusPedidos() {
             <div style="font-weight:900; color:#10b981; font-size:0.9rem;">Total: R$ ${fmtMoeda(p.total)}</div>
             <div style="display:flex; gap:6px;">
               ${isRascunho ? `
-                <button onclick="deletarRascunho(${p.id})" style="background:#ef4444; color:white; border:none; padding:6px 10px; border-radius:6px; font-size:0.75rem; font-weight:800; cursor:pointer;">🗑️ Excluir</button>
+                <button onclick="deletarRascunho(${p.id},${Number(p.revisao_rascunho??0)})" style="background:#ef4444; color:white; border:none; padding:6px 10px; border-radius:6px; font-size:0.75rem; font-weight:800; cursor:pointer;">🗑️ Excluir</button>
                 <button data-itens="${jsonItens}" onclick="carregarPedidoParaEdicao(${p.id}, this.dataset.itens)" style="background:#2563eb; color:white; border:none; padding:6px 10px; border-radius:6px; font-size:0.75rem; font-weight:800; cursor:pointer;">✏️ Continuar Pedido</button>
               ` : `
                 <button data-itens="${jsonItens}" onclick="carregarPedidoParaEdicao(null, this.dataset.itens)" style="background:#003366; color:white; border:none; padding:6px 10px; border-radius:6px; font-size:0.75rem; font-weight:800; cursor:pointer;">📋 Reutilizar Itens</button>
@@ -1163,15 +1192,17 @@ async function abrirMeusPedidos() {
   }
 }
 
-async function deletarRascunho(idPedido) {
-  if (!confirm(`Tem certeza que deseja excluir o rascunho #${idPedido}?`)) return;
+async function deletarRascunho(idPedido,revisao) {
+  if (!confirmarExclusaoRascunho(idPedido)) return;
   return enfileirarOperacaoPedido(async () => {
   try {
-      await excluirRascunhoCliente(idPedido);
+      await excluirRascunhoCliente(idPedido,String(pedidoEmEdicaoId)===String(idPedido)?revisaoRascunho:revisao);
       if (String(pedidoEmEdicaoId) === String(idPedido)) {
         clearTimeout(timerAutosave);
         carrinho = {};
         pedidoEmEdicaoId = null;
+        revisaoRascunho=null;gravacaoAtualRascunho=null;rascunhoBloqueado=false;assinaturaRascunhoSalva=assinaturaRascunho();
+        localStorage.removeItem(chaveCopiaRascunho());
         atualizarCarrinho();
       }
       alert('🗑️ Rascunho excluído!');
@@ -1188,6 +1219,7 @@ function carregarPedidoParaEdicao(idPedido, jsonItensStr, composicao = null) {
     carrinhoTemComposicao = false;
     carrinho = {};
     pedidoEmEdicaoId = idPedido;
+    revisaoRascunho=idPedido==null?null:Number(dados.revisao??0);rascunhoBloqueado=false;gravacaoAtualRascunho=null;
     
     if (!restaurarComposicaoAgrupados(composicao)) itens.forEach(it => {
       const prodEncontrado = todosItens.find(i => i.codigo === String(it.codigo_produto));
@@ -1205,6 +1237,7 @@ function carregarPedidoParaEdicao(idPedido, jsonItensStr, composicao = null) {
       };
     });
     
+    assinaturaRascunhoSalva=idPedido==null?'':assinaturaRascunho();
     atualizarCarrinho();
     fecharModal(null, true);
     toggleCarrinho();
@@ -1219,10 +1252,12 @@ function carregarPedidoParaEdicao(idPedido, jsonItensStr, composicao = null) {
 
 async function salvarRascunho() {
   return enfileirarOperacaoPedido(async () => {
+  if(!rascunhoVerificadoNestaSessao){alert('Aguarde a recuperação do rascunho antes de salvar.');return;}
   const itens = itensPedidoComAgrupados();
 
   if (itens.length === 0) { alert('Seu carrinho está vazio.'); return; }
   const total = itens.reduce((acc, it) => acc + Math.round(it.precoFinal * it.qtd * 100), 0) / 100;
+  const assinaturaEnviada=assinaturaRascunho(),persistencia=dadosGravacaoRascunho('RASCUNHO');
 
   // Desabilita o botão para não clicar 2 vezes enquanto salva
   const btnSalvar = document.querySelector('button[onclick="salvarRascunho()"]');
@@ -1237,6 +1272,7 @@ async function salvarRascunho() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        ...persistencia,
         ...dadosComposicaoAgrupados(),
         id: pedidoEmEdicaoId,
         cnpj_cliente: clienteLogado.cnpj,
@@ -1250,7 +1286,7 @@ async function salvarRascunho() {
 
     if(j.precos)aplicarCotacaoCarrinho(j.precos);
     if (j.ok) {
-      pedidoEmEdicaoId = j.id;
+      confirmarGravacaoRascunho(j,assinaturaEnviada);
       alert('💾 Rascunho salvo no banco com sucesso!');
     } else {
       alert('❌ Erro ao salvar rascunho: ' + j.erro);
@@ -1723,6 +1759,7 @@ porcentagemAcrescimo = parseFloat(
 
 async function finalizarPedido() {
   return enfileirarOperacaoPedido(async () => {
+  if(!rascunhoVerificadoNestaSessao||rascunhoBloqueado){alert('Confira Meus Pedidos antes de enviar. Seus itens locais foram preservados.');return;}
   const itens = itensPedidoComAgrupados();
   let idParaEnvio = pedidoEmEdicaoId;
   if (itens.length === 0) { alert('Seu carrinho está vazio.'); return; }
@@ -1731,12 +1768,12 @@ async function finalizarPedido() {
     try {
       const r = await fetch(`/api/cliente/${encodeURIComponent(clienteLogado.cnpj)}/pedidos`);
       const j = await r.json();
+      if(!r.ok||!j.ok)throw Error('Não foi possível conferir os rascunhos existentes.');
       const rascunhoExistente = j.pedidos?.find(p => (p.status || '').toUpperCase() === 'RASCUNHO');
       if (rascunhoExistente) {
-        if (!confirm(`Existe o rascunho #${rascunhoExistente.id} salvo. Deseja substituí-lo pelos itens que estão neste carrinho e enviar?\n\nCancelar mantém os dois conteúdos como estão, sem enviar nem excluir.`)) return;
-        idParaEnvio = rascunhoExistente.id;
+        alert(`Existe o rascunho #${rascunhoExistente.id} salvo. Abra Meus Pedidos para continuar. Nenhum item foi substituído.`);return;
       }
-    } catch (e) { console.error("Erro ao validar rascunhos em aberto", e); }
+    } catch (e) { alert('Não foi possível conferir o pedido salvo. Seu carrinho foi preservado.');return; }
   }
 
   const total = itens.reduce((acc, it) => acc + Math.round(it.precoFinal * it.qtd * 100), 0) / 100;
@@ -1745,6 +1782,7 @@ async function finalizarPedido() {
   try {
     pedidoEmEdicaoId = idParaEnvio;
     const dadosEnvio = {
+      ...dadosGravacaoRascunho('ENVIADO'),
       ...dadosComposicaoAgrupados(),
       id: pedidoEmEdicaoId,
       cnpj_cliente: clienteLogado.cnpj,
@@ -1762,17 +1800,13 @@ async function finalizarPedido() {
       return resposta.json();
     };
     let j = await enviar();
-    if (!j.ok && j.codigo === 'RASCUNHO_CONFLITO' && j.rascunho_id) {
-      if (!confirm(`O rascunho desta aba foi removido. Existe o rascunho #${j.rascunho_id} salvo. Deseja substituí-lo pelos itens deste carrinho e enviar?\n\nCancelar preserva seu carrinho, sem enviar nem excluir.`)) return;
-      pedidoEmEdicaoId = j.rascunho_id;
-      dadosEnvio.id = j.rascunho_id;
-      j = await enviar(); // Uma única tentativa, após confirmação explícita.
-    }
     if(j.precos)aplicarCotacaoCarrinho(j.precos);
     if (j.ok) {
       alert('✅ Pedido enviado com sucesso!');
       carrinho = {};
       pedidoEmEdicaoId = null;
+      revisaoRascunho=null;gravacaoAtualRascunho=null;rascunhoBloqueado=false;assinaturaRascunhoSalva=assinaturaRascunho();
+      localStorage.removeItem(chaveCopiaRascunho());
       localStorage.removeItem('carrinho_b2b');
       atualizarCarrinho();
       fecharCarrinho();
@@ -1804,6 +1838,8 @@ async function carregar() {
     j.itens.forEach(it => mapaCatalogoCache.set(String(it.codigo), it));
 
     await carregarAgrupadosCliente();
+    const rascunhoVerificado = await verificarRascunhoPendente();
+    if(!rascunhoVerificado)throw Error('Não foi possível recuperar seu rascunho. Atualize a página para tentar novamente.');
     montarChips(); 
     montarBarraMarcas();
     renderizar();
@@ -1812,7 +1848,6 @@ async function carregar() {
     registrarAcessoDiario();
 
     // 👇 Verifica se o cliente deixou algum rascunho salvo ao sair
-    const rascunhoVerificado = await verificarRascunhoPendente();
     if (rascunhoVerificado) await receberNovidadesNoCarrinho();
     receberOportunidadeNoCarrinho();
     void atualizarPrecosCarrinho(true);
@@ -1862,49 +1897,30 @@ async function registrarAcessoDiario() {
 }
 
 async function verificarRascunhoPendente() {
-  return enfileirarOperacaoPedido(async () => {
-  if (!clienteLogado) return;
-  if (rascunhoVerificadoNestaSessao) return true;
-  
-  try {
-    const r = await fetch(`/api/cliente/${encodeURIComponent(clienteLogado.cnpj)}/pedidos`);
-    const j = await r.json();
-    
-    if (!r.ok || !j.ok) throw new Error(j.erro || 'Não foi possível verificar o carrinho existente.');
-    // Procura se existe algum pedido com status RASCUNHO
-    const rascunho = j.pedidos?.find(p => (p.status || '').toUpperCase() === 'RASCUNHO');
-    
-    if (rascunho) {
-      const continuar = !!sessionStorage.getItem('novidadesParaCarrinho') || confirm(`Você tem um pedido em aberto (#${rascunho.id}) no valor de R$ ${fmtMoeda(rascunho.total)}.\n\nDeseja continuar de onde parou?\n\nOK: continuar o pedido.\nCancelar: excluir este rascunho e começar um novo.`);
-      
-      if (continuar) {
-        const restaurado = carregarPedidoParaEdicao(rascunho.id, JSON.stringify(rascunho.itens), rascunho.composicao_agrupados);
-        if (!restaurado) throw new Error('Não foi possível restaurar o pedido existente.');
-      } else {
-        try {
-          const exclusao = await fetch(`/api/cliente/${encodeURIComponent(clienteLogado.cnpj)}/rascunhos/${encodeURIComponent(rascunho.id)}`, { method: 'DELETE' });
-          const resultado = await exclusao.json();
-          if (!exclusao.ok || !resultado.ok) throw new Error(resultado.erro || 'Não foi possível excluir o rascunho.');
-        } catch (erro) {
-          alert('Não foi possível excluir o rascunho. Ele foi mantido no banco. Tente novamente.');
-          throw erro;
-        }
-        if (String(pedidoEmEdicaoId) === String(rascunho.id)) {
-          clearTimeout(timerAutosave);
-          pedidoEmEdicaoId = null;
-          carrinho = {};
-          carrinhoTemComposicao = false;
-          atualizarCarrinho();
-        }
+  return enfileirarOperacaoPedido(async()=>{
+    if(!clienteLogado)return false;
+    if(rascunhoVerificadoNestaSessao)return true;
+    try{
+      let copia=null;
+      try{copia=JSON.parse(localStorage.getItem(chaveCopiaRascunho())||'null');if(copia?.cnpj!==clienteLogado.cnpj)copia=null;}catch{}
+      const r=await fetch(`/api/cliente/${encodeURIComponent(clienteLogado.cnpj)}/pedidos`,{cache:'no-store'}),j=await r.json();
+      if(!r.ok||!j.ok)throw Error('Nao foi possivel conferir o rascunho salvo.');
+      const rascunho=j.pedidos?.find(p=>String(p.status).toUpperCase()==='RASCUNHO');
+      if(copia?.pendente&&copia.gravacao?.token&&j.pedidos?.some(p=>p.status==='ENVIADO'&&p.ultima_gravacao_cliente===copia.gravacao.token)){
+        localStorage.removeItem(chaveCopiaRascunho());copia=null;
       }
-    }
-    rascunhoVerificadoNestaSessao = true;
-    return true;
-  } catch (e) {
-    console.error("Erro ao verificar rascunho pendente:", e);
-  }
+      if(copia?.pendente&&copia.carrinho&&typeof copia.carrinho==='object'){
+        carrinho=copia.carrinho;pedidoEmEdicaoId=copia.id;revisaoRascunho=copia.revisao;gravacaoAtualRascunho=copia.gravacao;assinaturaRascunhoSalva='';
+        if(rascunho&&copia.gravacao?.token&&rascunho.ultima_gravacao_cliente===copia.gravacao.token){pedidoEmEdicaoId=rascunho.id;revisaoRascunho=Number(rascunho.revisao_rascunho);}
+        else if(rascunho&&(String(rascunho.id)!==String(copia.id)||Number(rascunho.revisao_rascunho)!==Number(copia.revisao))||!rascunho&&copia.id){rascunhoBloqueado=true;alert('Existe uma versao diferente no banco. Recuperamos seus itens locais para nao perder nada. Confira Meus Pedidos antes de continuar. Nenhum item do banco foi substituido.');}
+      }else if(rascunho){
+        if(!carregarPedidoParaEdicao(rascunho.id,JSON.stringify({itens:rascunho.itens||[],composicao:rascunho.composicao_agrupados,revisao:rascunho.revisao_rascunho??0})))throw Error('Nao foi possivel recuperar o rascunho.');
+      }
+      rascunhoVerificadoNestaSessao=true;atualizarCarrinho();guardarCopiaRascunho();return true;
+    }catch(e){console.error('Rascunho nao conferido:',e.message);return false;}
   });
 }
+
 function montarChips() {
   const contagem = {};
   todosItens.forEach(it => { contagem[it.grupo] = (contagem[it.grupo] || 0) + 1; });
@@ -3524,6 +3540,7 @@ function descricaoCompletaCarrinho(codigo, itemCarrinho) {
 }
 
 function atualizarCarrinho() {
+  if(typeof guardarCopiaRascunho==='function')guardarCopiaRascunho();
   const itens = Object.keys(carrinho);
   const indisponiveis=new Set(itens.filter(cod=>typeof estaEsgotadoCarrinho==='function'&&estaEsgotadoCarrinho(cod,carrinho[cod])));
   itens.sort((a,b)=>Number(indisponiveis.has(b))-Number(indisponiveis.has(a)));
@@ -3639,7 +3656,7 @@ function atualizarCarrinho() {
   if (clienteLogado && (Object.keys(carrinho).length > 0 || pedidoEmEdicaoId || isAutosaving)) {
     timerAutosave = setTimeout(() => {
       autosaveCarrinho();
-    }, 2000);
+    }, 250);
   }
   }
 }
@@ -3656,75 +3673,34 @@ async function deletarItemCarrinho(codigo) {
 
 async function autosaveCarrinho() {
   return enfileirarOperacaoPedido(async () => {
-  // Proteções iniciais
-  if (!clienteLogado) return;
-  if (isAutosaving) return; 
-  
-  // 👇 AQUI ESTÁ A CORREÇÃO: Garante que a variável existe no sistema
-  if (typeof pedidoEmEdicaoId === 'undefined') {
-    console.warn('pedidoEmEdicaoId não declarado. O autosave será ignorado.');
-    return;
-  }
-  
-  const itens = itensPedidoComAgrupados();
-  if (itens.length === 0) {
-    clearTimeout(timerAutosave);
-    if (!pedidoEmEdicaoId) return true;
-    const idVazio = pedidoEmEdicaoId;
-    try {
-      await excluirRascunhoCliente(idVazio);
-      if (String(pedidoEmEdicaoId) === String(idVazio)) pedidoEmEdicaoId = null;
-      return true;
-    } catch (e) {
-      alert('Nao foi possivel excluir o rascunho vazio. Ele foi mantido no banco. Tente novamente.');
-      console.error('Falha ao excluir rascunho vazio:', e.message);
-      return false;
-    }
-  }
-  isAutosaving = true;
-  
-  const total = itens.reduce((acc, it) => acc + Math.round(it.precoFinal * it.qtd * 100), 0) / 100;
-
-  const painelHead = document.querySelector('#painelCarrinho .painel-head span');
-  const textoOriginal = painelHead ? painelHead.textContent : 'Seu Pedido';
-
-  if (painelHead) painelHead.innerHTML = 'Seu Pedido <span style="font-size:0.7rem; color:#6ee7b7;">(salvando auto...)</span>';
-
-  try {
-    const r = await fetch('/api/pedidos/autosave', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        ...dadosComposicaoAgrupados(),
-        id: pedidoEmEdicaoId, // Agora temos certeza que essa variável existe
-        cnpj_cliente: clienteLogado.cnpj,
-        codigo_representante: clienteLogado.representante,
-        total,
-        itens
-      })
-    });
-    
-    const j = await r.json();
-    
-    if(j.precos)aplicarCotacaoCarrinho(j.precos);
-    if (j.ok) {
-      pedidoEmEdicaoId = j.id; // Atualiza a variável com o ID que o backend devolveu
-      if (painelHead) painelHead.innerHTML = 'Seu Pedido <span style="font-size:0.7rem; color:#6ee7b7;">(✓ salvo)</span>';
-      return true;
-    } else {
-      if (painelHead) painelHead.innerHTML = textoOriginal;
-    }
-  } catch (e) {
-    console.error("Erro no autosave:", e);
-    if (painelHead) painelHead.innerHTML = textoOriginal;
-  } finally {
-    isAutosaving = false;
-    setTimeout(() => {
-      if (painelHead && painelHead.innerHTML.includes('salvo')) {
-        painelHead.innerHTML = 'Seu Pedido';
+    if(!clienteLogado||isAutosaving||rascunhoBloqueado||!rascunhoVerificadoNestaSessao)return false;
+    const itens=itensPedidoComAgrupados();
+    if(!itens.length&&!pedidoEmEdicaoId)return true;
+    if(assinaturaRascunho()===assinaturaRascunhoSalva&&pedidoEmEdicaoId)return true;
+    isAutosaving=true;
+    const assinaturaEnviada=assinaturaRascunho(),persistencia=dadosGravacaoRascunho('RASCUNHO');
+    const painelHead=document.querySelector('#painelCarrinho .painel-head span');
+    if(painelHead)painelHead.textContent='Seu Pedido (salvando...)';
+    try{
+      const r=await fetch('/api/pedidos/autosave',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...persistencia,...dadosComposicaoAgrupados(),id:pedidoEmEdicaoId,cnpj_cliente:clienteLogado.cnpj,codigo_representante:clienteLogado.representante,itens,total:itens.reduce((s,i)=>s+Math.round(i.precoFinal*i.qtd*100),0)/100})});
+      const j=await r.json();
+      if(!r.ok||!j.ok){
+        if(['RASCUNHO_DESATUALIZADO','RASCUNHO_CONFLITO','RASCUNHO_REMOVIDO','PEDIDO_ENVIADO'].includes(j.codigo))rascunhoBloqueado=true;
+        throw Error(j.erro||'Salvamento nao confirmado.');
       }
-    }, 2000);
-  }
+      confirmarGravacaoRascunho(j,assinaturaEnviada);
+      if(j.precos)aplicarCotacaoCarrinho(j.precos);
+      if(painelHead)painelHead.textContent='Seu Pedido (salvo)';
+      return true;
+    }catch(e){
+      guardarCopiaRascunho();
+      if(painelHead)painelHead.textContent=rascunhoBloqueado?'Seu Pedido (confira Meus Pedidos; copia local preservada)':'Seu Pedido (salvamento pendente; itens preservados neste navegador)';
+      console.warn('Rascunho pendente:',e.message);
+      return false;
+    }finally{
+      isAutosaving=false;
+      if(!rascunhoBloqueado&&assinaturaRascunho()!==assinaturaRascunhoSalva){clearTimeout(timerAutosave);timerAutosave=setTimeout(()=>{void autosaveCarrinho();},5000);}
+    }
   });
 }
 

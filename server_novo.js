@@ -1397,33 +1397,45 @@ function iniciarMonitoramentoPedido(req, operacao) {
   return monitor;
 }
 
+function erroGravacaoPedidoSeguro(e){
+  if(['PGRST202','42883','42703'].includes(e?.code))return 'Execute sql/rascunhos-gravacao-segura.sql no Supabase antes de publicar esta versão. Nenhum salvamento inseguro foi executado.';
+  return String(e?.message||'Falha de comunicação.').slice(0,300);
+}
+async function gravarPedidoSeguro(req,res,operacao){
+  const monitor=iniciarMonitoramentoPedido(req,operacao);
+  try{
+    const b=req.body||{},status=operacao==='autosave'?'RASCUNHO':(b.status||'ENVIADO');
+    if(!/^\d{14}$/.test(String(b.cnpj_cliente||''))||!Array.isArray(b.itens)||b.itens.length>2000||!['RASCUNHO','ENVIADO'].includes(status))return res.status(400).json({ok:false,erro:'Dados do pedido inválidos.'});
+    if(b.itens.some(i=>!i||!String(i.codigo||'').trim()||!Number.isSafeInteger(Number(i.qtd))||Number(i.qtd)<=0||!Number.isFinite(Number(i.precoBase))||!Number.isFinite(Number(i.precoFinal))||Number(i.precoBase)<0||Number(i.precoFinal)<0))return res.status(400).json({ok:false,erro:'Um item do pedido tem quantidade ou preço inválido. Seu carrinho foi mantido.'});
+    // Telas já abertas continuam salvando atomicamente durante a publicação.
+    // A proteção por revisão e a cópia local passam a valer quando carregam o HTML novo.
+    const legado=b.gravacao_cliente==null;
+    if(!legado&&(typeof b.gravacao_cliente!=='string'||b.gravacao_cliente.length<10||b.gravacao_cliente.length>150))return res.status(400).json({ok:false,erro:'Identificação de gravação inválida. Seu carrinho foi mantido.'});
+    if(b.revisao_rascunho!=null&&(!Number.isSafeInteger(b.revisao_rascunho)||b.revisao_rascunho<0))return res.status(400).json({ok:false,erro:'Versão do rascunho inválida.'});
+    const composicao=composicaoPedido(b);
+    monitor.etapa='transacao_pedido';
+    const {data,error}=await supabase.rpc('tabela_gravar_rascunho_seguro',{p_dados:{...composicao,acao:'salvar',id:b.id||null,cnpj_cliente:b.cnpj_cliente,codigo_representante:b.codigo_representante,status,itens:b.itens,revisao_rascunho:b.revisao_rascunho??null,gravacao_cliente:legado?monitorPedidosUUID():b.gravacao_cliente,legado,recuperar_removido:operacao==='salvar'}});
+    if(error)throw error;
+    if(!data?.ok)return res.status(409).json(data||{ok:false,erro:'Gravação não confirmada. Seu carrinho foi mantido.'});
+    monitor.pedido_id=data.id;monitor.registrar('concluido');
+    return res.json({...data,precos:req.precosAtualizados});
+  }catch(e){
+    monitor.registrar('erro',{codigo_erro:e?.code||null});
+    return res.status(503).json({ok:false,erro:'Não foi possível confirmar o salvamento. '+erroGravacaoPedidoSeguro(e)});
+  }
+}
 // DELETAR RASCUNHO/PEDIDO
 // Descarte no retorno do cliente: aceite somente rascunhos do cliente informado.
 app.delete('/api/cliente/:cnpj/rascunhos/:id', async (req, res) => {
-  return executarPedidoCliente(req.params.cnpj, async () => {
-  try {
-    const { id, cnpj } = req.params;
-    if (!/^\d+$/.test(id) || !/^\d+$/.test(cnpj)) {
-      return res.status(400).json({ ok: false, erro: 'Cliente ou rascunho inválido.' });
-    }
-    const { data: pedido, error: erroConsulta } = await supabase.from('pedidos02')
-      .select('id').eq('id', id).eq('cnpj_cliente', cnpj).eq('status', 'RASCUNHO').maybeSingle();
-    if (erroConsulta) throw erroConsulta;
-    if (!pedido) return res.status(404).json({ ok: false, erro: 'Rascunho não encontrado para este cliente.' });
-
-    const { error: erroItens } = await supabase.from('pedidos02_itens').delete().eq('pedido_id', pedido.id);
-    if (erroItens) throw erroItens;
-    const { data: excluidos, error: erroPedido } = await supabase.from('pedidos02').delete()
-      .eq('id', pedido.id).eq('cnpj_cliente', cnpj).eq('status', 'RASCUNHO').select('id');
-    if (erroPedido) throw erroPedido;
-    if (!excluidos?.length) return res.status(409).json({ ok: false, erro: 'O pedido mudou de status. Atualize a página.' });
-    res.json({ ok: true });
-  } catch (e) {
-    res.status(500).json({ ok: false, erro: e.message });
-  }
+  return executarPedidoCliente(req.params.cnpj,async()=>{
+    if(req.body?.confirmacao_dupla!==true)return res.status(400).json({ok:false,erro:'Confirme duas vezes a exclusão do rascunho.'});
+    try{
+      const {data,error}=await supabase.rpc('tabela_gravar_rascunho_seguro',{p_dados:{acao:'excluir',id:req.params.id,cnpj_cliente:req.params.cnpj,revisao_rascunho:req.body.revisao_rascunho,confirmacao_dupla:true}});
+      if(error)throw error;
+      return res.status(data?.ok?200:409).json(data||{ok:false,erro:'Exclusão não confirmada. Rascunho preservado.'});
+    }catch(e){return res.status(503).json({ok:false,erro:'Não foi possível excluir o rascunho com segurança. '+erroGravacaoPedidoSeguro(e)});}
   });
 });
-
 app.delete('/api/pedidos/:id', async (req, res) => {
   const monitor = iniciarMonitoramentoPedido(req, 'exclusao');
   try {
@@ -1754,79 +1766,8 @@ app.get('/api/cliente/:cnpj/pedidos', async (req, res) => {
 
 // Rota exclusiva para Autosave (Salvamento automático em segundo plano)
 app.post('/api/pedidos/autosave', async (req, res) => {
-  return executarPedidoCliente(req.body?.cnpj_cliente, async () => {
-  const monitor = iniciarMonitoramentoPedido(req, 'autosave');
-  try {
-    const { id, cnpj_cliente, codigo_representante, total, itens } = req.body;
-
-    if (!cnpj_cliente || !itens || itens.length === 0) {
-      monitor.registrar('rejeitado', { motivo:'dados_incompletos' });
-      return res.status(400).json({ ok: false, erro: 'Carrinho vazio.' });
-    }
-
-    if (!id) {
-      const { data: existente, error: erroExistente } = await supabase.from('pedidos02')
-        .select('id').eq('cnpj_cliente', cnpj_cliente).eq('status', 'RASCUNHO')
-        .order('id', { ascending: false }).limit(1).maybeSingle();
-      if (erroExistente) throw erroExistente;
-      if (existente) return res.status(409).json({ ok: false, rascunho_id: existente.id,
-        erro: 'Voce ja possui um rascunho em aberto. Abra Meus Pedidos para continuar ou excluir esse rascunho.' });
-    }
-
-    const composicao = composicaoPedido(req.body);
-    let pedidoId = id;
-
-    monitor.etapa=pedidoId ? 'atualizar_cabecalho' : 'criar_cabecalho';
-    if (pedidoId) {
-      // Atualiza o rascunho existente
-      const { data: atualizado, error: erroCabecalho } = await supabase.from('pedidos02')
-        .update({ ...composicao, total, status: 'RASCUNHO', data_criacao: new Date().toISOString() })
-        .eq('id', pedidoId).eq('cnpj_cliente', cnpj_cliente).eq('status', 'RASCUNHO').select('id').maybeSingle();
-      if (erroCabecalho) throw erroCabecalho;
-      if (!atualizado) return res.status(409).json({ ok: false, erro: 'O rascunho foi excluído ou já foi enviado. Atualize a página.' });
-      const { error: erroRemocao } = await supabase.from('pedidos02_itens').delete().eq('pedido_id', pedidoId);
-      if (erroRemocao) throw erroRemocao;
-    } else {
-      // Cria um rascunho novo
-      const { data: novoPed, error: errInsert } = await supabase
-        .from('pedidos02')
-        .insert([{ ...composicao, cnpj_cliente, codigo_representante, status: 'RASCUNHO', total, data_criacao: new Date().toISOString() }])
-        .select().single();
-      if (errInsert) throw errInsert;
-      pedidoId = novoPed.id;
-    }
-
-    monitor.pedido_id=pedidoId;
-    monitor.etapa='gravar_itens';
-    monitor.registrar('cabecalho_processado');
-    const itensFormatados = itens.map(it => ({
-      pedido_id: pedidoId,
-      codigo_produto: String(it.codigo),
-      descricao: it.desc,
-      quantidade: Number(it.qtd),
-      preco_base: Number(it.precoBase),
-      preco_final: Number(it.precoFinal)
-    }));
-
-    // Salva em lotes de 50 para nunca dar timeout
-    const TAMANHO_LOTE = 50;
-    for (let i = 0; i < itensFormatados.length; i += TAMANHO_LOTE) {
-      const lote = itensFormatados.slice(i, i + TAMANHO_LOTE);
-      monitor.etapa='gravar_itens_lote_' + Math.floor(i / TAMANHO_LOTE + 1);
-      const { error: erroItens } = await supabase.from('pedidos02_itens').insert(lote);
-      if (erroItens) throw erroItens;
-    }
-
-    monitor.registrar('concluido');
-    res.json({ ok: true, id: pedidoId,precos:req.precosAtualizados });
-  } catch (e) {
-    monitor.registrar('erro', { codigo_erro:e?.code || null, mensagem:String(e?.message || 'Erro').slice(0,400) });
-    console.error("Erro no autosave:", e.message);
-    res.status(500).json({ ok: false, erro: e.message });
-  }
-  });
+  return executarPedidoCliente(req.body?.cnpj_cliente, () => gravarPedidoSeguro(req,res,'autosave'));
 });
-
 // ==========================================
 // ROTAS PARA O SCRAPING (Admin)
 // ==========================================
@@ -2125,123 +2066,8 @@ app.delete('/api/admin/scraping-produtos/:id', async (req, res) => {
 // 2. ROTA PARA CRIAR OU ATUALIZAR PEDIDO (RASCUNHO OU ENVIADO)
 // 2. SALVAR RASCUNHO OU FINALIZAR PEDIDO
 app.post('/api/pedidos', async (req, res) => {
-  return executarPedidoCliente(req.body?.cnpj_cliente, async () => {
-  const monitor = iniciarMonitoramentoPedido(req, 'salvar');
-  try {
-    const { id, cnpj_cliente, codigo_representante, status = 'ENVIADO', total, itens } = req.body;
-
-    if (!cnpj_cliente || !itens || itens.length === 0) {
-      monitor.registrar('rejeitado', { motivo:'dados_incompletos' });
-      return res.status(400).json({ ok: false, erro: 'Dados do pedido incompletos.' });
-    }
-
-    if (!id) {
-      const { data: existente, error: erroExistente } = await supabase.from('pedidos02')
-        .select('id').eq('cnpj_cliente', cnpj_cliente).eq('status', 'RASCUNHO')
-        .order('id', { ascending: false }).limit(1).maybeSingle();
-      if (erroExistente) throw erroExistente;
-      if (existente) return res.status(409).json({ ok: false, rascunho_id: existente.id,
-        erro: 'Voce ja possui um rascunho em aberto. Abra Meus Pedidos para continuar ou excluir esse rascunho.' });
-    }
-
-    const composicao = composicaoPedido(req.body);
-    let pedidoId = id;
-    let recuperarRemovido = false;
-    if (pedidoId) {
-      const { data: vinculado, error: erroVinculo } = await supabase.from('pedidos02')
-        .select('id,cnpj_cliente').eq('id', pedidoId).maybeSingle();
-      if (erroVinculo) throw erroVinculo;
-      if (vinculado && String(vinculado.cnpj_cliente) !== String(cnpj_cliente)) {
-        return res.status(409).json({ ok: false, erro: 'O pedido não corresponde ao cliente conectado. Seu carrinho foi mantido.' });
-      }
-      if (!vinculado) {
-        const { data: existente, error: erroExistente } = await supabase.from('pedidos02')
-          .select('id').eq('cnpj_cliente', cnpj_cliente).eq('status', 'RASCUNHO')
-          .order('id', { ascending: false }).limit(1).maybeSingle();
-        if (erroExistente) throw erroExistente;
-        if (existente) return res.status(409).json({ ok: false, codigo: 'RASCUNHO_CONFLITO', rascunho_id: existente.id,
-          erro: 'O rascunho desta aba foi removido e existe outro rascunho salvo. Seu carrinho foi mantido.' });
-        pedidoId = null;
-        recuperarRemovido = true;
-        monitor.registrar('recuperando_rascunho_removido');
-      }
-    }
-
-    monitor.etapa=pedidoId ? 'atualizar_cabecalho' : 'criar_cabecalho';
-    if (pedidoId) {
-      // Atualiza o rascunho / pedido existente
-      const atualizacao = supabase
-        .from('pedidos02')
-        .update({ ...composicao, total, status, data_criacao: new Date().toISOString() })
-        .eq('id', pedidoId).eq('cnpj_cliente', cnpj_cliente);
-      if (String(status).toUpperCase() === 'RASCUNHO') atualizacao.eq('status', 'RASCUNHO');
-      const { data: atualizado, error: errUpdate } = await atualizacao.select('id').maybeSingle();
-
-      if (errUpdate) throw errUpdate;
-      if (!atualizado) return res.status(409).json({ ok: false, erro: 'Este pedido não está mais disponível. Atualize a página.' });
-
-      // Substitui os itens antigos pelos novos do carrinho
-      const { error: erroRemocao } = await supabase.from('pedidos02_itens').delete().eq('pedido_id', pedidoId);
-      if (erroRemocao) throw erroRemocao;
-    } else {
-      // Cria um novo pedido
-      const { data: novoPed, error: errInsert } = await supabase
-        .from('pedidos02')
-        .insert([{ 
-          ...composicao,
-          cnpj_cliente, 
-          codigo_representante, 
-          status: recuperarRemovido ? 'RASCUNHO' : status,
-          total,
-          data_criacao: new Date().toISOString()
-        }])
-        .select()
-        .single();
-
-      if (errInsert) throw errInsert;
-      pedidoId = novoPed.id;
-    }
-
-    // Grava os itens vinculados ao ID do pedido
-    monitor.pedido_id=pedidoId;
-    monitor.etapa='gravar_itens';
-    monitor.registrar('cabecalho_processado');
-    const itensFormatados = itens.map(it => ({
-      pedido_id: pedidoId,
-      codigo_produto: String(it.codigo),
-      descricao: it.desc,
-      quantidade: Number(it.qtd),
-      preco_base: Number(it.precoBase),
-      preco_final: Number(it.precoFinal)
-    }));
-
-    // 👇 MÁGICA PARA PEDIDOS GRANDES: Salva de 50 em 50
-    const TAMANHO_LOTE = 50;
-    for (let i = 0; i < itensFormatados.length; i += TAMANHO_LOTE) {
-      const lote = itensFormatados.slice(i, i + TAMANHO_LOTE);
-      monitor.etapa='gravar_itens_lote_' + Math.floor(i / TAMANHO_LOTE + 1);
-      const { error: errItens } = await supabase.from('pedidos02_itens').insert(lote);
-      if (errItens) throw errItens;
-    }
-
-    // Na recuperação, só marcar como enviado depois de salvar todos os itens.
-    if (recuperarRemovido && String(status).toUpperCase() !== 'RASCUNHO') {
-      const { data: concluido, error: erroConclusao } = await supabase.from('pedidos02')
-        .update({ status }).eq('id', pedidoId).eq('cnpj_cliente', cnpj_cliente)
-        .eq('status', 'RASCUNHO').select('id').maybeSingle();
-      if (erroConclusao) throw erroConclusao;
-      if (!concluido) throw new Error('O rascunho recuperado mudou durante o envio. Seu carrinho foi mantido.');
-    }
-    monitor.registrar('concluido');
-    res.json({ ok: true, id: pedidoId, precos:req.precosAtualizados, mensagem: 'Gravado com sucesso!' });
-  } catch (e) {
-    monitor.registrar('erro', { codigo_erro:e?.code || null, mensagem:String(e?.message || 'Erro').slice(0,400) });
-    console.error("ERRO AO SALVAR PEDIDO:", e.message);
-    res.status(500).json({ ok: false, erro: e.message });
-  }
-  });
+  return executarPedidoCliente(req.body?.cnpj_cliente, () => gravarPedidoSeguro(req,res,'salvar'));
 });
-
 // Objeto em memória ou persistido no teu banco de dados/JSON
 let configuracoesRegras = {
   ofertas_data_inicio: "",
