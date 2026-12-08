@@ -1,4 +1,4 @@
-import { createHash as monitorPedidosHash, randomUUID as monitorPedidosUUID } from 'node:crypto';
+import { createHash as monitorPedidosHash, randomUUID as monitorPedidosUUID, randomBytes as marketingRandomBytes, timingSafeEqual as marketingTimingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { identificarDispositivo } from './acessos-dispositivo.js';
 import { detectarDestaques, codigoNovidades } from './novidades-regras.js';
@@ -145,6 +145,8 @@ app.post('/api/cliente/presenca', async (req,res) => {
 app.post(['/api/pedidos/autosave','/api/pedidos'],async(req,res,next)=>{
   try{await validarMultiplosVenda(req.body);await prepararPrecosRascunho(req);next();}catch(e){res.status(e.status||503).json({ok:false,precos:e.precos,erro:e.status?e.message:'Não foi possível validar o pedido. '+erroRotinaPrecos(e)});}
 });
+// O servidor é código interno, não um recurso do catálogo.
+app.use((req,res,next)=>{let nome;try{nome=decodeURIComponent(req.path).replace(/\\/g,'/').split('/').pop().toLowerCase();}catch{return res.sendStatus(400);}if(nome==='server_novo.js')return res.sendStatus(404);next();});
 app.use(express.static('.'));
 registrarInvalidacaoConsultas(app, cacheConsultas);
 registrarAgrupados(app, supabase);
@@ -209,6 +211,145 @@ const num = (v) => {
   return Number(String(v).replace(/\./g, '').replace(',', '.')) || 0;
 };
 const upload = multer({ storage: multer.memoryStorage() });
+
+// Clientes Marine: lista de marketing independente dos clientes de login e dos pedidos.
+const marketingSessoes=new Map(),marketingTentativas=new Map(),marketingPrevias=new Map();
+const marketingSenhaHash=process.env.CLIENTES_MARINE_SENHA_SHA256||'093660178cb8da3c8c46a685571a082fb2b22e0ccfc9923e53cd8b11c065cee5';
+const marketingCookie='marine_marketing';
+function limparClientesMarine(agora=Date.now()){
+  for(const [k,v] of marketingSessoes)if(v.ate<=agora)marketingSessoes.delete(k);
+  for(const [k,v] of marketingTentativas)if(v.ate<=agora)marketingTentativas.delete(k);
+  for(const [k,v] of marketingPrevias)if(!v.ocupada&&(v.ate<=agora||!marketingSessoes.has(v.sessao)))marketingPrevias.delete(k);
+}
+function cookieClientesMarine(req,valor,maxAge){
+  const seguro=req.secure||String(req.get('x-forwarded-proto')||'').split(',')[0].trim()==='https';
+  return `${marketingCookie}=${valor}; Path=/api/clientes-marine; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${seguro?'; Secure':''}`;
+}
+app.post('/api/clientes-marine/entrar',(req,res)=>{
+  res.set('Cache-Control','no-store');limparClientesMarine();
+  const ip=String(req.ip||''),agora=Date.now(),tentativa=marketingTentativas.get(ip);
+  if(tentativa?.total>=10)return res.status(429).json({ok:false,erro:'Muitas tentativas. Aguarde 15 minutos e tente novamente.'});
+  const senha=typeof req.body?.senha==='string'?req.body.senha:'';
+  const calculado=monitorPedidosHash('sha256').update(senha.slice(0,201)).digest();
+  const correto=/^[a-f0-9]{64}$/.test(marketingSenhaHash)&&senha.length<=200&&marketingTimingSafeEqual(calculado,Buffer.from(marketingSenhaHash,'hex'));
+  if(!correto){
+    if(marketingTentativas.size>=5000)marketingTentativas.delete(marketingTentativas.keys().next().value);
+    marketingTentativas.set(ip,{total:(tentativa?.total||0)+1,ate:tentativa?.ate||agora+900000});
+    return res.status(401).json({ok:false,erro:'Senha incorreta.'});
+  }
+  marketingTentativas.delete(ip);
+  if(marketingSessoes.size>=500)return res.status(503).json({ok:false,erro:'Aguarde e tente entrar novamente.'});
+  const token=marketingRandomBytes(32).toString('hex');marketingSessoes.set(token,{ate:agora+8*3600000});
+  res.set('Set-Cookie',cookieClientesMarine(req,token,8*3600));res.json({ok:true});
+});
+function protegerClientesMarine(req,res,next){
+  res.set('Cache-Control','no-store');limparClientesMarine();
+  const token=String(req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith(marketingCookie+'='))?.slice(marketingCookie.length+1);
+  if(!token||!marketingSessoes.has(token))return res.status(401).json({ok:false,erro:'Entre com a senha para acessar os clientes.'});
+  if(req.method!=='GET'&&req.get('origin')){
+    try{if(new URL(req.get('origin')).host!==req.get('host'))return res.status(403).json({ok:false,erro:'Origem da solicitação inválida.'});}
+    catch{return res.status(403).json({ok:false,erro:'Origem da solicitação inválida.'});}
+  }
+  req.marketingSessao=token;next();
+}
+app.use('/api/clientes-marine',protegerClientesMarine);
+app.get('/api/clientes-marine/sessao',(_req,res)=>res.json({ok:true}));
+app.post('/api/clientes-marine/sair',(req,res)=>{
+  marketingSessoes.delete(req.marketingSessao);limparClientesMarine();res.set('Set-Cookie',cookieClientesMarine(req,'',0));res.json({ok:true});
+});
+function erroClientesMarine(e,importacao=false){
+  if(['PGRST202','PGRST205','42P01','42883'].includes(e?.code))return 'Execute o SQL clientes-marine.sql no Supabase para habilitar esta tela.';
+  if(e?.code==='P0001'&&/^(Outra importação|A lista contém|A tentativa de importação)/.test(e.message||''))return e.message;
+  return importacao?'Não foi possível confirmar a importação. Você pode confirmar novamente; a mesma tentativa não duplica os dados.':'Não foi possível consultar os clientes agora. Tente novamente.';
+}
+app.get('/api/clientes-marine/dados',async(req,res)=>{
+  const pagina=Number(req.query.pagina||1);
+  if(!Number.isSafeInteger(pagina)||pagina<1||pagina>10000)return res.status(400).json({ok:false,erro:'Página inválida.'});
+  const busca=String(req.query.busca||'').slice(0,100).replace(/[^\p{L}\p{N}\s@.\-]/gu,' ').replace(/\s+/g,' ').trim();
+  try{
+    const resultado=await cacheConsultas.obter(`marketing:clientes:${pagina}:${busca}`,300000,async()=>{
+      let consulta=supabase.from('clientes_marine_marketing').select('nome,email,frequencia_meses,ticket_medio,ultima_compra,importado_em',{count:'exact'}).eq('ativo',true);
+      if(busca)consulta=consulta.or(`nome.ilike.%${busca}%,email.ilike.%${busca}%`);
+      const {data,error,count}=await consulta.order('nome').order('cnpj').range((pagina-1)*100,pagina*100-1);
+      if(error)throw error;
+      return {clientes:data||[],total:count||0,pagina,por_pagina:100,atualizado_em:data?.[0]?.importado_em||null};
+    });
+    res.json({ok:true,...resultado});
+  }catch(e){res.status(503).json({ok:false,erro:erroClientesMarine(e)});}
+});
+const marketingUpload=multer({storage:multer.memoryStorage(),limits:{fileSize:12*1024*1024,files:1,fields:2}});
+function receberExcelClientesMarine(req,res,next){
+  marketingUpload.single('arquivo')(req,res,e=>e?res.status(e.code==='LIMIT_FILE_SIZE'?413:400).json({ok:false,erro:e.code==='LIMIT_FILE_SIZE'?'O Excel deve ter até 12 MB.':'Não foi possível receber o arquivo.'}):next());
+}
+function lerExcelClientesMarine(buffer){
+  const wb=XLSX.read(buffer,{type:'buffer',cellDates:false,sheetRows:30002,sheets:0});
+  const ws=wb.Sheets[wb.SheetNames[0]];
+  if(!ws?.['!ref'])throw Error('A planilha está vazia.');
+  if(XLSX.utils.decode_range(ws['!fullref']||ws['!ref']).e.r>30000)throw Error('A planilha deve ter no máximo 30000 clientes.');
+  const linhas=XLSX.utils.sheet_to_json(ws,{header:1,defval:null,raw:true,blankrows:true});
+  const normal=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
+  const cabecalho=linhas.shift().map(normal);
+  const campos=['NOME DO CLIENTE','EMAIL DO CLIENTE','FREQUENCIA MEDIA DE COMPRAS EM MESES','TICKET MEDIO DO PEDIDO','DATA DA ULTIMA COMPRA','CNPJ'];
+  if(campos.some(c=>cabecalho.filter(v=>v===c).length!==1))throw Error('Use o Excel gerado em gererclientes.html, com os cinco campos e o CNPJ interno.');
+  const indices=campos.map(c=>cabecalho.indexOf(c)),clientes=[],vistos=new Set();
+  const numero=(v,opcional)=>{
+    if(v===null||v===undefined||String(v).trim()===''){if(opcional)return null;throw Error('ticket médio não informado. Gere novamente o Excel do CRM.');}
+    if(typeof v!=='number'&&!/^\d+(?:[.,]\d+)?$/.test(String(v).trim()))throw Error('valor numérico inválido.');
+    const n=typeof v==='number'?v:Number(String(v).replace(',','.'));
+    if(!Number.isFinite(n)||n<0||n>1e12)throw Error('valor numérico inválido.');return n;
+  };
+  const data=v=>{
+    let ano,mes,dia;
+    if(typeof v==='number'){const p=XLSX.SSF.parse_date_code(v);if(p){ano=p.y;mes=p.m;dia=p.d;}}
+    else{const s=String(v??'').trim(),iso=s.match(/^(\d{4})-(\d{2})-(\d{2})$/),br=s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(iso)[,ano,mes,dia]=iso;else if(br)[,dia,mes,ano]=br;}
+    if(!ano||Number(ano)<1900||Number(ano)>2200)throw Error('data da última compra inválida.');
+    const iso=`${ano}-${String(mes).padStart(2,'0')}-${String(dia).padStart(2,'0')}`,d=new Date(iso+'T00:00:00Z');
+    if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==iso)throw Error('data da última compra inválida.');return iso;
+  };
+  for(let i=0;i<linhas.length;i++){
+    if(linhas[i].every(v=>v===null||String(v).trim()===''))continue;
+    try{
+      const [nomeRaw,emailRaw,freqRaw,ticketRaw,dataRaw,cnpjRaw]=indices.map(j=>linhas[i][j]);
+      const documento=String(cnpjRaw??'').replace(/\D/g,''),cnpj=documento.padStart(14,'0');
+      if(documento.length<12||documento.length>14||/^(\d)\1{13}$/.test(cnpj))throw Error('CNPJ interno ausente ou inválido.');
+      if(vistos.has(cnpj))throw Error('CNPJ repetido. Gere novamente a lista no CRM.');
+      const nome=String(nomeRaw??'').trim(),email=String(emailRaw??'').trim();
+      if(!nome||nome.length>300||email.length>500)throw Error('nome ou e-mail inválido.');
+      const frequencia_meses=numero(freqRaw,true),ticket_medio=numero(ticketRaw,false);
+      if(ticket_medio<=0)throw Error('ticket médio precisa ser maior que zero.');
+      clientes.push({cnpj,nome,email,frequencia_meses,ticket_medio,ultima_compra:data(dataRaw)});vistos.add(cnpj);
+    }catch(e){throw Error(`Linha ${i+2}: ${e.message}`);}
+  }
+  if(!clientes.length)throw Error('A planilha não contém clientes. Nenhum dado foi alterado.');
+  return clientes;
+}
+app.post('/api/clientes-marine/importacao/conferir',receberExcelClientesMarine,(req,res)=>{
+  if(!req.file||!String(req.file.originalname||'').toLowerCase().endsWith('.xlsx'))return res.status(400).json({ok:false,erro:'Selecione o arquivo .xlsx gerado no CRM.'});
+  limparClientesMarine();
+  try{
+    const linhas=lerExcelClientesMarine(req.file.buffer);
+    for(const [k,p] of marketingPrevias)if(p.sessao===req.marketingSessao&&!p.ocupada)marketingPrevias.delete(k);
+    if(marketingPrevias.size>=5)return res.status(503).json({ok:false,erro:'Há outras planilhas em conferência. Aguarde alguns minutos.'});
+    const token=marketingRandomBytes(32).toString('hex'),importacao=monitorPedidosUUID();
+    marketingPrevias.set(token,{sessao:req.marketingSessao,ate:Date.now()+600000,linhas,importacao,arquivo:String(req.file.originalname).replace(/[\\/]/g,'_').slice(0,200),sha256:monitorPedidosHash('sha256').update(req.file.buffer).digest('hex')});
+    res.json({ok:true,token,total:linhas.length,sem_email:linhas.filter(c=>!c.email).length,previa:linhas.slice(0,5).map(({cnpj,...c})=>c)});
+  }catch(e){res.status(400).json({ok:false,erro:e.message.startsWith('Linha ')||/^(Use o Excel|A planilha)/.test(e.message)?e.message:'Não foi possível ler o Excel. Use o arquivo gerado no CRM.'});}
+});
+app.post('/api/clientes-marine/importacao/confirmar',async(req,res)=>{
+  const previa=marketingPrevias.get(String(req.body?.token||''));
+  if(!previa||previa.sessao!==req.marketingSessao)return res.status(410).json({ok:false,erro:'A conferência expirou. Selecione e confira a planilha novamente.'});
+  if(previa.confirmada)return res.json({ok:true,...previa.confirmada});
+  if(previa.ocupada)return res.status(409).json({ok:false,erro:'A importação está em andamento. Aguarde.'});
+  previa.ocupada=true;
+  try{
+    const {data,error}=await supabase.rpc('tabela_importar_clientes_marketing',{p_clientes:previa.linhas,p_importacao:previa.importacao,p_arquivo:previa.arquivo,p_sha256:previa.sha256});
+    if(error)throw error;
+    if(!data||Number(data.importados)!==previa.linhas.length)throw Error('Retorno da importação não confirmado.');
+    cacheConsultas.invalidarPrefixo('marketing:clientes:');previa.confirmada=data;previa.linhas=null;
+    res.json({ok:true,...data});
+  }catch(e){res.status(503).json({ok:false,erro:erroClientesMarine(e,true)});}
+  finally{previa.ocupada=false;}
+});
 
 // ==========================================
 // IMPORTAÇÕES

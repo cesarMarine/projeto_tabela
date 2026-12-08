@@ -1,0 +1,83 @@
+-- Lista exclusiva do marketing. Não altera clientes, vendedores ou pedidos.
+BEGIN;
+
+CREATE TABLE IF NOT EXISTS public.clientes_marine_marketing_importacoes (
+  id uuid PRIMARY KEY,
+  arquivo text NOT NULL CHECK (length(arquivo) BETWEEN 1 AND 200),
+  sha256 text NOT NULL CHECK (sha256 ~ '^[a-f0-9]{64}$'),
+  quantidade integer NOT NULL CHECK (quantidade BETWEEN 1 AND 30000),
+  importado_em timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.clientes_marine_marketing (
+  cnpj text PRIMARY KEY CHECK (cnpj ~ '^[0-9]{14}$'),
+  nome text NOT NULL CHECK (length(trim(nome)) BETWEEN 1 AND 300),
+  email text NOT NULL DEFAULT '' CHECK (length(email) <= 500),
+  frequencia_meses numeric(12,4) CHECK (frequencia_meses >= 0),
+  ticket_medio numeric(18,2) NOT NULL CHECK (ticket_medio > 0),
+  ultima_compra date NOT NULL,
+  ativo boolean NOT NULL DEFAULT true,
+  importacao_id uuid NOT NULL REFERENCES public.clientes_marine_marketing_importacoes(id),
+  importado_em timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS clientes_marine_marketing_nome_ativo
+  ON public.clientes_marine_marketing(nome,cnpj) WHERE ativo;
+ALTER TABLE public.clientes_marine_marketing ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.clientes_marine_marketing_importacoes ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.clientes_marine_marketing FROM anon, authenticated;
+REVOKE ALL ON public.clientes_marine_marketing_importacoes FROM anon, authenticated;
+GRANT SELECT,INSERT,UPDATE ON public.clientes_marine_marketing TO service_role;
+GRANT SELECT,INSERT ON public.clientes_marine_marketing_importacoes TO service_role;
+
+CREATE OR REPLACE FUNCTION public.tabela_importar_clientes_marketing(
+  p_clientes jsonb, p_importacao uuid, p_arquivo text, p_sha256 text
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY INVOKER
+SET search_path=pg_catalog,public
+AS $$
+DECLARE
+  quantidade integer;
+  anterior public.clientes_marine_marketing_importacoes%ROWTYPE;
+  momento timestamptz := statement_timestamp();
+BEGIN
+  IF jsonb_typeof(p_clientes) IS DISTINCT FROM 'array' OR p_importacao IS NULL THEN
+    RAISE EXCEPTION 'Importação inválida.';
+  END IF;
+  quantidade := jsonb_array_length(p_clientes);
+  IF quantidade NOT BETWEEN 1 AND 30000 THEN
+    RAISE EXCEPTION 'A lista deve ter entre 1 e 30000 clientes.';
+  END IF;
+  IF NOT pg_try_advisory_xact_lock(81208122026::bigint) THEN
+    RAISE EXCEPTION 'Outra importação de marketing está em andamento. Aguarde.';
+  END IF;
+  SELECT * INTO anterior FROM public.clientes_marine_marketing_importacoes WHERE id=p_importacao;
+  IF FOUND THEN
+    IF anterior.sha256 IS DISTINCT FROM p_sha256 OR anterior.quantidade<>quantidade THEN
+      RAISE EXCEPTION 'A tentativa de importação corresponde a outro arquivo.';
+    END IF;
+    RETURN jsonb_build_object('importados',anterior.quantidade,'repetida',true,'importado_em',anterior.importado_em);
+  END IF;
+  IF (SELECT count(DISTINCT item->>'cnpj') FROM jsonb_array_elements(p_clientes) item)<>quantidade THEN
+    RAISE EXCEPTION 'A lista contém CNPJ repetido ou ausente.';
+  END IF;
+  INSERT INTO public.clientes_marine_marketing_importacoes(id,arquivo,sha256,quantidade,importado_em)
+  VALUES(p_importacao,p_arquivo,p_sha256,quantidade,momento);
+
+  INSERT INTO public.clientes_marine_marketing(cnpj,nome,email,frequencia_meses,ticket_medio,ultima_compra,ativo,importacao_id,importado_em)
+  SELECT cnpj,nome,coalesce(email,''),frequencia_meses,ticket_medio,ultima_compra,true,p_importacao,momento
+  FROM jsonb_to_recordset(p_clientes) AS c(cnpj text,nome text,email text,frequencia_meses numeric,ticket_medio numeric,ultima_compra date)
+  ON CONFLICT(cnpj) DO UPDATE SET nome=excluded.nome,email=excluded.email,
+    frequencia_meses=excluded.frequencia_meses,ticket_medio=excluded.ticket_medio,
+    ultima_compra=excluded.ultima_compra,ativo=true,importacao_id=excluded.importacao_id,importado_em=excluded.importado_em;
+
+  -- Quem não veio na lista nova sai apenas desta tela. O cadastro principal é preservado.
+  UPDATE public.clientes_marine_marketing SET ativo=false
+  WHERE ativo AND importacao_id<>p_importacao;
+  RETURN jsonb_build_object('importados',quantidade,'repetida',false,'importado_em',momento);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.tabela_importar_clientes_marketing(jsonb,uuid,text,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.tabela_importar_clientes_marketing(jsonb,uuid,text,text) TO service_role;
+NOTIFY pgrst,'reload schema';
+COMMIT;
