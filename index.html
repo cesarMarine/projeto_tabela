@@ -576,6 +576,15 @@
 .campanha-marca .campanha-logo{display:block;min-height:42px;margin-top:6px}.campanha-marca .campanha-logo img{display:block;width:180px;height:42px;margin:0;filter:grayscale(1) invert(1) brightness(3);mix-blend-mode:screen;object-fit:contain}.campanha-logo b{font-size:31px;font-weight:950;font-style:italic;letter-spacing:-1px;color:white}.campanha-prazo{margin:15px auto 0;max-width:255px;padding-top:11px;border-top:1px solid #70a0db66}.campanha-prazo>span{display:block;font-size:8px;font-weight:800;letter-spacing:1px;color:#e2ff36;margin-bottom:6px}.campanha-relogio{display:flex;justify-content:center;gap:6px}.campanha-relogio>div{min-width:42px;flex:1;padding:6px 4px;border:1px solid #6c98d366;border-radius:5px;background:#012f8533}.campanha-relogio b{display:block;color:#fff;font-size:22px;font-variant-numeric:tabular-nums;line-height:1;font-weight:850}.campanha-relogio small{display:block;color:#d7e9ff;font-size:8px;line-height:1.3;margin-top:4px}.campanha-prazo time{display:block;font-size:8px;line-height:1.5;color:#d5eaff;margin-top:7px}
 @media(max-width:800px){.campanha-mensagem{flex-wrap:wrap;justify-content:space-between}.campanha-prazo{flex:1 0 100%;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:3px 12px;margin:0;max-width:none;padding-top:9px}.campanha-prazo>span{margin:0;font-size:8px}.campanha-prazo time{grid-column:1;margin:0;font-size:8px}.campanha-relogio{grid-column:2;grid-row:1/3;gap:4px}.campanha-relogio>div{min-width:30px;padding:5px 3px}.campanha-relogio b{font-size:19px}.campanha-marca .campanha-logo{min-height:32px}.campanha-marca .campanha-logo img{width:140px;height:32px}}
 @media(max-width:450px){.campanha-relogio b{font-size:17px}.campanha-relogio>div{min-width:27px}.campanha-prazo{gap:3px 7px}.campanha-marca .campanha-logo img{width:125px;height:30px}.campanha-prazo>span{font-size:7px;letter-spacing:.4px}.campanha-prazo time{font-size:7px}}
+/* Aviso logístico de dezembro: compacto e independente das ofertas. */
+.prazo-pedidos[hidden],.prazo-pedidos-carrinho[hidden]{display:none!important}
+.prazo-pedidos{background:#b91c1c;border-top:1px solid #ffffff24;border-bottom:3px solid #7f1d1d;color:#fff}
+.prazo-pedidos-inner{max-width:1600px;margin:auto;padding:8px 12px;display:flex;align-items:center;gap:14px}
+.prazo-pedidos-selo{display:flex;flex-direction:column;gap:3px;flex-shrink:0;border-left:3px solid #fca5a5;padding-left:9px}.prazo-pedidos-selo strong{font-size:11px;color:#fff;letter-spacing:.5px;text-transform:uppercase}.prazo-pedidos-selo span{font-size:10px;font-weight:700;color:#fff}
+.prazo-pedidos-texto{flex:1;min-width:0}.prazo-pedidos-texto strong{display:block;font-size:13px;line-height:1.4}.prazo-pedidos-texto p{font-size:11px;line-height:1.5;margin:1px 0 0;color:#fff1f2}.prazo-pedidos-texto b{color:#fff}
+.prazo-pedidos button{border:1px solid #fff;border-radius:6px;background:#fff;color:#991b1b;padding:8px 12px;font-size:11px;font-weight:850;cursor:pointer;flex-shrink:0}.prazo-pedidos button:hover{background:#fee2e2}.prazo-pedidos button:focus-visible{outline:3px solid white;outline-offset:3px}
+.prazo-pedidos-carrinho{background:#fef2f2;border-left:3px solid #dc2626;padding:8px 10px;margin:0 0 9px;color:#991b1b;font-size:11px;font-weight:700;line-height:1.5}
+@media(max-width:650px){.prazo-pedidos-inner{gap:6px 10px;flex-wrap:wrap;padding:7px 10px}.prazo-pedidos-selo{flex-direction:row;gap:8px;align-items:center;width:100%}.prazo-pedidos-texto{flex:1 1 180px}.prazo-pedidos-texto strong{font-size:11px}.prazo-pedidos-texto p{font-size:10px}.prazo-pedidos button{font-size:10px;padding:7px 8px;max-width:135px}.prazo-pedidos-selo strong,.prazo-pedidos-selo span{font-size:9px}}
 </style>
 </head>
 <body>
@@ -622,6 +631,13 @@
     <span class="pedido-topo-resumo"><span id="pedidoTopoTotal">R$ 0,00</span><small id="pedidoTopoQuantidade">0 unidades</small></span>
   </button>
   </div>
+  <section id="avisoPrazoPedidos" class="prazo-pedidos" aria-label="Prazo para separação e despacho dos pedidos" hidden>
+    <div class="prazo-pedidos-inner">
+      <div class="prazo-pedidos-selo"><strong>Antecipe seu pedido</strong><span id="diasPrazoPedidos" title="Dias de segunda a sexta até 17/12/2026, incluindo o dia atual."></span></div>
+      <div class="prazo-pedidos-texto"><strong>Não deixe para os últimos dias.</strong><p>Pedidos enviados em <b>17/12</b> podem não ter tempo hábil para <b>separação e despacho</b>. Envie quanto antes.</p></div>
+      <button id="revisarPedidoPrazo" type="button" aria-controls="painelCarrinho">Revisar e enviar meu pedido →</button>
+    </div>
+  </section>
 </header>
 
 <!-- AVISO DE VALIDADE DA TABELA -->
@@ -661,6 +677,7 @@
     <span id="carrinhoTotal">R$ 0,00</span>
   </div>
   <p class="aviso-frete">O frete é grátis para pedidos acima de R$ 4.000,00</p>
+  <p id="avisoPrazoCarrinho" class="prazo-pedidos-carrinho" hidden>Não deixe para 17/12: antecipe o envio para dar tempo de separar e despachar.</p>
   <div style="display:flex; gap:8px;">
     <button type="button" onclick="salvarRascunho()" 
             style="flex:1; background:#003366; color:white; border:none; padding:10px; border-radius:8px; font-weight:800; font-size:0.85rem; cursor:pointer;">
@@ -3753,5 +3770,34 @@ document.addEventListener('input', function(e) {
 });
 </script>
 <script src="familias-ordem-cliente.js"></script>
+<script>
+(()=>{
+  function prazoPedidosFimAno(agora=new Date()){
+    const hoje=agora.toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'});
+    if(hoje<'2026-12-08'||hoje>'2026-12-17')return {ativo:false,dias:0};
+    let dias=0;
+    for(let d=new Date(hoje+'T00:00:00Z');d.toISOString().slice(0,10)<='2026-12-17';d.setUTCDate(d.getUTCDate()+1)){
+      if(d.getUTCDay()!==0&&d.getUTCDay()!==6)dias++;
+    }
+    return {ativo:true,dias};
+  }
+  function atualizarPrazoPedidos(){
+    const prazo=prazoPedidosFimAno();
+    document.getElementById('avisoPrazoPedidos').hidden=!prazo.ativo;
+    document.getElementById('avisoPrazoCarrinho').hidden=!prazo.ativo;
+    document.getElementById('diasPrazoPedidos').textContent=prazo.dias===1?'Último dia desta reta final':'Reta final · '+prazo.dias+' dias úteis';
+    if(typeof atualizarPosicaoBarras==='function')atualizarPosicaoBarras();
+    return prazo.ativo;
+  }
+  document.getElementById('revisarPedidoPrazo').addEventListener('click',()=>{
+    if(!clienteLogado){document.getElementById('inputCnpj').focus();return;}
+    document.getElementById('painelCarrinho').classList.add('on');
+  });
+  if(atualizarPrazoPedidos()){
+    const temporizador=setInterval(()=>{if(!atualizarPrazoPedidos())clearInterval(temporizador);},60000);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)atualizarPrazoPedidos();});
+  }
+})();
+</script>
 </body>
 </html>
