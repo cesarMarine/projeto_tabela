@@ -262,17 +262,42 @@ function erroClientesMarine(e,importacao=false){
   if(e?.code==='P0001'&&/^(Outra importação|A lista contém|A tentativa de importação)/.test(e.message||''))return e.message;
   return importacao?'Não foi possível confirmar a importação. Você pode confirmar novamente; a mesma tentativa não duplica os dados.':'Não foi possível consultar os clientes agora. Tente novamente.';
 }
+function filtrosClientesMarine(query,agora=new Date()){
+  const pagina=Number(query.pagina||1);
+  if(!Number.isSafeInteger(pagina)||pagina<1||pagina>10000)throw Error('Página inválida.');
+  const busca=String(query.busca||'').slice(0,100).replace(/[^\p{L}\p{N}\s@.\-]/gu,' ').replace(/\s+/g,' ').trim();
+  const periodo=String(query.periodo||'todos'),email=String(query.email||'todos'),frequencia=String(query.frequencia||'todas'),ordem=String(query.ordem||'recentes');
+  if(!['todos','30','90','180','365','mais365'].includes(periodo)||!['todos','com','sem'].includes(email)||!['todas','1','3','6','mais6','sem_media'].includes(frequencia)||!['recentes','nome','maior_ticket','menor_ticket','frequencia'].includes(ordem))throw Error('Filtro inválido.');
+  const valor=v=>{if(v===undefined||v==='')return null;const n=Number(v);if(!/^\d+(?:\.\d{1,2})?$/.test(String(v))||!Number.isFinite(n)||n<0||n>1e12)throw Error('Informe valores de ticket válidos.');return n;};
+  const minimo=valor(query.ticket_min),maximo=valor(query.ticket_max);
+  if(minimo!==null&&maximo!==null&&minimo>maximo)throw Error('O ticket mínimo não pode ser maior que o máximo.');
+  const hoje=agora.toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'});
+  return {pagina,busca,periodo,email,frequencia,ordem,minimo,maximo,hoje};
+}
 app.get('/api/clientes-marine/dados',async(req,res)=>{
-  const pagina=Number(req.query.pagina||1);
-  if(!Number.isSafeInteger(pagina)||pagina<1||pagina>10000)return res.status(400).json({ok:false,erro:'Página inválida.'});
-  const busca=String(req.query.busca||'').slice(0,100).replace(/[^\p{L}\p{N}\s@.\-]/gu,' ').replace(/\s+/g,' ').trim();
+  let filtros;
+  try{filtros=filtrosClientesMarine(req.query);}catch(e){return res.status(400).json({ok:false,erro:e.message});}
+  const {pagina,busca,periodo,email,frequencia,ordem,minimo,maximo,hoje}=filtros;
   try{
-    const resultado=await cacheConsultas.obter(`marketing:clientes:${pagina}:${busca}`,300000,async()=>{
+    const resultado=await cacheConsultas.obter('marketing:clientes:'+JSON.stringify(filtros),300000,async()=>{
       let consulta=supabase.from('clientes_marine_marketing').select('nome,email,frequencia_meses,ticket_medio,ultima_compra,importado_em',{count:'exact'}).eq('ativo',true);
       if(busca)consulta=consulta.or(`nome.ilike.%${busca}%,email.ilike.%${busca}%`);
+      if(periodo!=='todos'){
+        const limite=new Date(hoje+'T00:00:00Z');limite.setUTCDate(limite.getUTCDate()-Number(periodo==='mais365'?365:periodo));
+        consulta=periodo==='mais365'?consulta.lt('ultima_compra',limite.toISOString().slice(0,10)):consulta.gte('ultima_compra',limite.toISOString().slice(0,10));
+      }
+      if(email==='com')consulta=consulta.neq('email','');else if(email==='sem')consulta=consulta.eq('email','');
+      if(minimo!==null)consulta=consulta.gte('ticket_medio',minimo);
+      if(maximo!==null)consulta=consulta.lte('ticket_medio',maximo);
+      if(['1','3','6'].includes(frequencia))consulta=consulta.lte('frequencia_meses',Number(frequencia));
+      else if(frequencia==='mais6')consulta=consulta.gt('frequencia_meses',6);
+      else if(frequencia==='sem_media')consulta=consulta.is('frequencia_meses',null);
+      if(ordem==='recentes')consulta=consulta.order('ultima_compra',{ascending:false});
+      else if(ordem==='maior_ticket'||ordem==='menor_ticket')consulta=consulta.order('ticket_medio',{ascending:ordem==='menor_ticket'});
+      else if(ordem==='frequencia')consulta=consulta.order('frequencia_meses',{ascending:true,nullsFirst:false});
       const {data,error,count}=await consulta.order('nome').order('cnpj').range((pagina-1)*100,pagina*100-1);
       if(error)throw error;
-      return {clientes:data||[],total:count||0,pagina,por_pagina:100,atualizado_em:data?.[0]?.importado_em||null};
+      return {clientes:data||[],total:count||0,pagina,por_pagina:100,atualizado_em:data?.[0]?.importado_em||null,data_referencia:hoje};
     });
     res.json({ok:true,...resultado});
   }catch(e){res.status(503).json({ok:false,erro:erroClientesMarine(e)});}
