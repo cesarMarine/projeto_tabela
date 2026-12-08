@@ -8,6 +8,7 @@
   <style>
     *{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#f3f6fa;color:#19344c;font:14px Arial,sans-serif}button,input{font:inherit}button{cursor:pointer;border:0;border-radius:7px;padding:11px 17px;font-weight:700;background:#075296;color:#fff}button:disabled{opacity:.45;cursor:default}button.secundario{border:1px solid #cbdbea;color:#24445f;background:white}button.verde{background:#08794a}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #80bbee;outline-offset:2px}input{border:1px solid #cad8e6;border-radius:7px;background:#fff;padding:12px;color:#19344c;min-width:0}.entrada{min-height:100vh;display:grid;place-items:center;padding:20px}.cartao-login{width:100%;max-width:390px;background:white;border:1px solid #dce5ef;border-radius:14px;padding:32px;box-shadow:0 12px 40px #123f600c}.marca{color:#075296;font-size:25px;font-weight:900;letter-spacing:1px}.cartao-login h1{font-size:23px;margin:24px 0 7px}.cartao-login p{color:#65798b;margin:0 0 24px;line-height:1.5}.cartao-login label{display:block;font-weight:700;margin-bottom:8px}.cartao-login input,.cartao-login button{width:100%;margin-bottom:14px}.erro-login{color:#a12a2a;line-height:1.5;min-height:20px}header{background:#fff;border-bottom:1px solid #dce5ef;padding:16px 26px;display:flex;align-items:center;gap:15px}header .titulo{color:#63798c}header .acoes-topo{margin-left:auto;display:flex;gap:8px}main{max-width:1480px;margin:22px auto;padding:0 22px}h1{font-size:25px;margin:0 0 8px}.descricao{margin:0;color:#62778b;line-height:1.55}.ferramentas{background:#fff;border:1px solid #dce5ef;border-radius:11px;margin:0 0 20px}summary{list-style:none;cursor:pointer;padding:13px 18px;font-weight:700;color:#075296}summary::-webkit-details-marker{display:none}summary:before{content:'＋ ';margin-right:4px}details[open]>summary:before{content:'− '}.importacao{padding:0 18px 18px;border-top:1px solid #e6edf4}.importacao p{color:#5d7386;line-height:1.5}.arquivo-linha{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.arquivo-linha input{max-width:100%;flex:1;min-width:220px}#confirmar{margin-top:13px}#resumo-importacao{margin-top:15px;font-weight:700;color:#204b6a}.previa{margin-top:12px;max-height:230px;overflow:auto;border:1px solid #dce5ef;border-radius:6px}.cabecalho-lista{display:flex;gap:20px;align-items:center;margin-bottom:18px}.busca{display:flex;gap:8px;margin-left:auto}.busca input{width:320px}.total{color:#4d667c;margin-top:12px;font-size:13px}.mensagem{padding:12px 14px;line-height:1.5;border-radius:7px;background:#edf5fc;color:#235475;margin:13px 0}.mensagem.erro{background:#fff0ed;color:#a12a2a}.grade{overflow:auto;max-height:68vh;background:#fff;border:1px solid #dce5ef;border-radius:10px}table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:left;position:sticky;top:0;background:#123f60;color:white;padding:15px 13px;line-height:1.4;white-space:nowrap}td{padding:14px 13px;line-height:1.5;border-bottom:1px solid #e5edf5}tr:nth-child(even){background:#f7fafd}td:first-child{min-width:260px}td:nth-child(2){overflow-wrap:anywhere}td:nth-child(n+3),th:nth-child(n+3){text-align:center}.vazio{text-align:center!important;color:#62778b;padding:35px}.rodape{display:flex;justify-content:space-between;align-items:center;margin:14px 0;gap:12px;color:#647a8d;font-size:12px}.paginacao{display:flex;gap:8px;align-items:center}.paginacao button{padding:8px 12px;font-size:12px}.previa table{font-size:12px}.previa th,.previa td{padding:8px 10px}@media(max-width:800px){main{padding:0 12px}header{padding:15px;flex-wrap:wrap}.cabecalho-lista{align-items:stretch;flex-direction:column}.busca{margin:0}.busca input{width:100%}.rodape{align-items:flex-start;flex-direction:column}h1{font-size:22px}td:first-child{min-width:200px}}
     header{padding:14px 28px;border-bottom:3px solid #075296}header .titulo{font-weight:700;color:#526b80}main{max-width:1600px;margin:18px auto}.ferramentas{margin-bottom:14px;border-radius:8px}summary{padding:10px 16px;font-size:12px}.cabecalho-lista{margin-bottom:14px;justify-content:space-between;border-left:4px solid #075296;padding:4px 0 4px 16px;gap:14px}.rotulo{display:block;color:#62809a;font-weight:700;font-size:10px;letter-spacing:1.6px;margin-bottom:6px}h1{font-size:25px;letter-spacing:-.5px;margin-bottom:5px}.descricao{font-size:13px}.total{flex-shrink:0;background:#fff;border:1px solid #d5e2ef;border-radius:9px;padding:12px 18px;font-size:14px;font-weight:700;color:#075296;margin:0;text-align:center}.painel-filtros{background:#fff;border:1px solid #d7e3ee;border-radius:10px;margin-bottom:14px;box-shadow:0 3px 12px #163d5b04}.filtros-principais{display:grid;grid-template-columns:minmax(240px,2fr) repeat(3,minmax(145px,1fr)) auto;gap:12px;padding:15px;align-items:end}.filtros-principais label,.filtros-extras label{display:flex;flex-direction:column;gap:7px;font-size:11px;color:#47647c;font-weight:700}select{font:inherit;color:#19344c;background:#f8fafc;border:1px solid #cad8e6;border-radius:7px;padding:10px 11px;width:100%;min-width:0;height:40px}input{padding:10px 12px;height:40px}select:focus-visible{outline:3px solid #80bbee;outline-offset:2px}.filtros-principais button{height:40px;padding:10px 17px}.opcoes-grade{display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:10px 15px;border-top:1px solid #e7edf4;background:#f9fbfd;border-radius:0 0 10px 10px;color:#526c82;font-size:12px}.opcoes-grade>label{display:flex;align-items:center;gap:7px;cursor:pointer}.opcoes-grade input{width:15px;height:15px;margin:0;accent-color:#075296}.opcoes-grade label:has(input:disabled){opacity:.5;cursor:default}.opcoes-grade>button{padding:5px 0;background:transparent;color:#075296;font-size:12px;margin-left:auto}.mais-filtros{border-top:1px solid #e7edf4}.mais-filtros summary{padding:10px 15px;font-size:12px;color:#47647c}.filtros-extras{display:grid;grid-template-columns:repeat(3,minmax(150px,1fr));gap:14px;padding:0 15px 15px;max-width:780px}.filtros-ativos{font-size:12px;color:#607b91;margin:0 0 12px;line-height:1.5}.grade{max-height:calc(100vh - 355px);min-height:230px;border-radius:10px;box-shadow:0 4px 18px #163d5b05}.grade[aria-busy="true"] tbody{opacity:.45}th{background:#f0f5fa;color:#264f70;font-size:11px;letter-spacing:.2px;border-bottom:2px solid #bed3e5;padding:13px}td{padding:16px 13px;font-size:14px}td:first-child{min-width:250px;width:33%}td:nth-child(2){width:27%}.nome-cliente{font-weight:700;color:#183e5c;line-height:1.5}.email-cliente{color:#12629c;text-decoration:none}.email-cliente:hover{text-decoration:underline}.sem-email{display:inline-block;background:#fff3df;color:#995e0a;padding:4px 9px;border-radius:5px;font-size:11px;font-weight:700}.frequencia-cliente{display:inline-block;font-size:12px;font-weight:700;background:#eef4fa;color:#335e80;padding:5px 9px;border-radius:6px}.ticket-cliente{font-weight:800;font-size:16px;color:#075296}.dias-compra{display:block;font-size:11px;color:#7990a3;margin-top:4px}.grupo-clientes td{background:#153f60!important;color:white!important;padding:10px 14px!important;text-align:left!important;border:0;font-size:12px;letter-spacing:.1px}.grupo-clientes strong{font-size:12px}.grupo-clientes span{color:#c3d7e8;font-size:11px;margin-left:13px;font-weight:400}.linha-cliente:hover td{background:#edf5fc}.previa td{font-size:12px;padding:9px 10px}.previa .ticket-cliente{font-size:13px}.rodape{margin:12px 0}.cartao-login{border-top:5px solid #075296;box-shadow:0 15px 45px #123f6010}.cartao-login input{height:45px}.cartao-login button{height:44px}.mensagem{margin:10px 0;font-size:13px}@media(max-width:1050px){.filtros-principais{grid-template-columns:2fr 1fr 1fr}.filtros-principais label:last-of-type{grid-column:1/3}.grade{max-height:60vh}.cabecalho-lista{align-items:center;flex-direction:row}}@media(max-width:650px){header{padding:12px}.filtros-principais{grid-template-columns:1fr 1fr}.filtros-principais label:first-child{grid-column:1/-1}.filtros-principais label:last-of-type{grid-column:auto}.filtros-principais button{grid-column:1/-1}.filtros-extras{grid-template-columns:1fr}.cabecalho-lista{align-items:flex-start;flex-direction:column}.total{font-size:13px;padding:8px 12px}.grupo-clientes span{display:block;margin:4px 0 0}.opcoes-grade{gap:10px}.grade{max-height:60vh}td:first-child{min-width:210px}}
+    .evolucao-botao{padding:7px 9px;font-size:11px;background:#edf4fa;color:#38607f;border:1px solid #d6e4ef;white-space:normal;min-width:108px}.evolucao-queda{background:#fff0ed;color:#ac3628;border-color:#f1cdc4}.evolucao-crescimento{background:#eaf7ef;color:#167548;border-color:#bfdfcb}.evolucao-retomada{background:#eaf4ff;color:#175b92;border-color:#c8dcf0}.evolucao-estavel{background:#f0f5fa;color:#46657d}.nome-abrir{background:none;color:#183e5c;font-size:14px;padding:0;text-align:left;line-height:1.5}.nome-abrir:hover{text-decoration:underline}.filtros-extras{max-width:none;grid-template-columns:repeat(3,minmax(160px,1fr))}.escopo-importacao{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;color:#47647c;margin:12px 0;max-width:480px}.dialogo-evolucao{padding:0;border:0;border-radius:12px;width:1050px;max-width:95vw;max-height:90vh;overflow:auto;color:#19344c;box-shadow:0 25px 80px #143a5b40}.dialogo-evolucao::backdrop{background:#102d4d88}.topo-evolucao{background:#143f60;color:white;padding:20px 23px;display:flex;justify-content:space-between;gap:18px;align-items:start;position:sticky;top:0;z-index:3}.topo-evolucao h2{font-size:21px;margin:5px 0 7px}.topo-evolucao p{margin:0;font-size:12px;color:#c6dbe9;overflow-wrap:anywhere}.topo-evolucao .rotulo{color:#a9cee5}.topo-evolucao button{background:#ffffff12;border:1px solid #ffffff40;padding:6px 11px}.conteudo-evolucao{padding:20px 23px}.controles-evolucao{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:15px}.controles-evolucao select{max-width:320px}.comparativo-grade{overflow:auto;border:1px solid #d7e3ee;border-radius:8px}.comparativo-grade th{position:static;font-size:11px}.comparativo-grade td{font-size:14px;width:auto;min-width:0;padding:13px}.comparativo-grade td:first-child{width:28%;font-weight:700}.variacao-positiva{color:#167548;font-weight:800}.variacao-negativa{color:#ac3628;font-weight:800}.mensal-titulo{font-size:16px;margin:24px 0 7px}.observacao-evolucao{font-size:12px;line-height:1.6;color:#678095;margin:12px 0}.barra-mensal{display:block;background:#d8e9f5;height:7px;width:110px;max-width:100%;border-radius:4px;overflow:hidden}.barra-mensal span{display:block;background:#1876b2;height:100%;border-radius:4px}.parcial-mes{display:block;color:#9a6a15;font-size:10px;font-weight:400}.comparativo-grade th small{display:block;font-weight:400;letter-spacing:0;font-size:10px;margin-top:4px}.dialogo-evolucao .mensagem{margin-top:0}@media(max-width:650px){.filtros-extras{grid-template-columns:1fr}.conteudo-evolucao{padding:15px}.controles-evolucao{align-items:start;flex-direction:column}.topo-evolucao{padding:17px}.comparativo-grade td{white-space:nowrap}}
   </style>
 </head>
 <body>
@@ -29,6 +30,7 @@
         <summary>Atualizar dados</summary>
         <div class="importacao">
           <p>Selecione o Excel gerado no CRM, confira e confirme a importação. A lista nova substituirá os dados exibidos aqui, sem alterar clientes, acessos ou pedidos do sistema.</p>
+          <label class="escopo-importacao">QUAIS CLIENTES IMPORTAR?<select id="publico-importacao"><option value="todos_com_email">Todos com CNPJ e e-mail, inclusive sem compras</option><option value="compradores">Somente compradores dos últimos 24 meses</option></select></label>
           <div class="arquivo-linha"><input id="arquivo" type="file" accept=".xlsx" aria-label="Excel dos clientes"><button id="conferir" type="button">Conferir arquivo</button></div>
           <div id="mensagem-importacao" class="mensagem" role="status" hidden></div>
           <div id="resumo-importacao"></div>
@@ -36,7 +38,7 @@
           <button id="confirmar" class="verde" type="button" hidden>Confirmar importação</button>
         </div>
       </details>
-      <div class="cabecalho-lista"><div><span class="rotulo">RELACIONAMENTO · MARKETING</span><h1>Clientes Marine</h1><p class="descricao">Uma visão simples de quem compra, com que frequência e por qual valor.</p></div><div id="total" class="total">Sua base de clientes</div></div>
+      <div class="cabecalho-lista"><div><span class="rotulo">RELACIONAMENTO · MARKETING</span><h1>Clientes Marine</h1><p class="descricao">Com ou sem compras. Clique no cliente para acompanhar a evolução nas duas empresas.</p></div><div id="total" class="total">Sua base de clientes</div></div>
       <form id="busca-form" class="painel-filtros">
         <div class="filtros-principais">
           <label>BUSCAR CLIENTE<input id="busca" type="search" placeholder="Nome ou e-mail do cliente" maxlength="100"></label>
@@ -49,28 +51,39 @@
           <label>TICKET MÍNIMO · R$<input id="ticket-min" type="number" min="0" max="1000000000000" step="0.01" placeholder="Sem mínimo"></label>
           <label>TICKET MÁXIMO · R$<input id="ticket-max" type="number" min="0" max="1000000000000" step="0.01" placeholder="Sem máximo"></label>
           <label>INTERVALO MÉDIO ENTRE COMPRAS<select id="frequencia"><option value="todas">Todas as frequências</option><option value="1">Até 1 mês</option><option value="3">Até 3 meses</option><option value="6">Até 6 meses</option><option value="mais6">Mais de 6 meses</option><option value="sem_media">Sem média definida</option></select></label>
+          <label>COMPRAS NOS ÚLTIMOS 24 MESES<select id="movimento"><option value="todos">Todos os clientes</option><option value="com">Com compras no período</option><option value="sem">Sem compras no período</option><option value="nunca">Sem compras na base disponível</option></select></label>
+          <label>EVOLUÇÃO · ÚLTIMOS 3 MESES FECHADOS<select id="evolucao"><option value="todas">Todas as situações</option><option value="crescimento">Crescimento no total comprado</option><option value="queda">Queda no total comprado</option><option value="estavel">Total comprado estável</option><option value="retomada">Comprou só no período atual</option><option value="sem_movimento">Sem compras nos dois períodos</option><option value="sem_historico">Sem histórico mensal importado</option></select></label>
         </div></details>
         <div class="opcoes-grade"><label title="Disponível na ordem Compras mais recentes"><input id="agrupar" type="checkbox" checked>Separar por período de compra</label><button id="limpar-filtros" type="button">Limpar filtros</button></div>
       </form>
       <div id="filtros-ativos" class="filtros-ativos"></div>
       <div id="mensagem" class="mensagem" role="status" hidden></div>
-      <section class="grade" aria-label="Clientes"><table><thead><tr><th>NOME DO CLIENTE</th><th>EMAIL DO CLIENTE</th><th>FREQUÊNCIA MÉDIA<br>DE COMPRAS EM MESES</th><th>TICKET MÉDIO<br>DO PEDIDO</th><th>DATA DA<br>ÚLTIMA COMPRA</th></tr></thead><tbody id="linhas"></tbody></table></section>
+      <section class="grade" aria-label="Clientes"><table><thead><tr><th>NOME DO CLIENTE</th><th>EMAIL DO CLIENTE</th><th>FREQUÊNCIA MÉDIA<br>DE COMPRAS EM MESES</th><th>TICKET MÉDIO<br>DO PEDIDO</th><th>DATA DA<br>ÚLTIMA COMPRA</th><th>EVOLUÇÃO<br>DO TOTAL COMPRADO</th></tr></thead><tbody id="linhas"></tbody></table></section>
       <div class="rodape"><span id="atualizacao">Uma única compra deixa a frequência em branco.</span><div class="paginacao"><button id="anterior" class="secundario" type="button" disabled>Anterior</button><span id="pagina"></span><button id="proxima" class="secundario" type="button" disabled>Próxima</button></div></div>
     </main>
   </section>
+  <dialog id="evolucao-modal" class="dialogo-evolucao" aria-labelledby="nome-evolucao">
+    <div class="topo-evolucao"><div><span class="rotulo">EVOLUÇÃO DO CLIENTE</span><h2 id="nome-evolucao">Carregando...</h2><p id="email-evolucao"></p></div><button id="fechar-evolucao" type="button" aria-label="Fechar">×</button></div>
+    <div class="conteudo-evolucao"><div class="controles-evolucao"><label for="meses-evolucao">Comparar períodos completos</label><select id="meses-evolucao"><option value="1">Último mês × mês anterior</option><option value="3" selected>Últimos 3 meses × 3 anteriores</option><option value="6">Últimos 6 meses × 6 anteriores</option></select></div>
+      <div id="mensagem-evolucao" class="mensagem" role="status"></div>
+      <div id="comparativo-evolucao" class="comparativo-grade" hidden><table><thead><tr><th>INDICADOR</th><th>ANTERIOR<small id="periodo-anterior"></small></th><th>ATUAL<small id="periodo-atual"></small></th><th>VARIAÇÃO</th></tr></thead><tbody id="linhas-comparativo"></tbody></table></div>
+      <p id="nota-evolucao" class="observacao-evolucao"></p>
+      <section id="historico-evolucao" hidden><h3 class="mensal-titulo">Compras mês a mês</h3><p class="observacao-evolucao">Totais das duas empresas. O mês parcial é exibido, mas não entra no alerta de comparação entre meses completos.</p><div class="comparativo-grade"><table><thead><tr><th>MÊS</th><th>PEDIDOS</th><th>TOTAL COMPRADO</th><th>TICKET MÉDIO</th><th>VOLUME EM VALOR</th></tr></thead><tbody id="linhas-mensais"></tbody></table></div></section>
+    </div>
+  </dialog>
   <script>
     (()=>{
       const $=id=>document.getElementById(id),prefixo='/api/clientes-marine';
       const numero=new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}),moeda=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
-      let pagina=1,total=0,sequencia=0,tokenImportacao=null,ocupado=false,clientesAtuais=[],dataReferencia='';
+      let pagina=1,total=0,sequencia=0,tokenImportacao=null,ocupado=false,clientesAtuais=[],dataReferencia='',clienteEvolucao=null,sequenciaEvolucao=0;
       const data=v=>v?String(v).slice(0,10).split('-').reverse().join('/'):'—';
       function mensagem(id,texto,erro=false){$(id).hidden=!texto;$(id).textContent=texto;$(id).classList.toggle('erro',erro);}
       function limparPrevia(){tokenImportacao=null;$('confirmar').hidden=true;$('previa-importacao').hidden=true;$('linhas-previa').replaceChildren();$('resumo-importacao').textContent='';}
-      function mostrarEntrada(){sequencia++;$('painel').hidden=true;$('entrada').hidden=false;$('linhas').replaceChildren();$('total').textContent='';$('busca-form').reset();$('filtros-ativos').textContent='';clientesAtuais=[];$('arquivo').value='';$('area-importacao').open=false;limparPrevia();mensagem('mensagem-importacao','');pagina=1;}
+      function mostrarEntrada(){sequencia++;sequenciaEvolucao++;clienteEvolucao=null;if($('evolucao-modal').open)$('evolucao-modal').close();$('nome-evolucao').textContent='';$('email-evolucao').textContent='';$('linhas-mensais').replaceChildren();$('linhas-comparativo').replaceChildren();$('painel').hidden=true;$('entrada').hidden=false;$('linhas').replaceChildren();$('total').textContent='';$('busca-form').reset();$('filtros-ativos').textContent='';clientesAtuais=[];$('arquivo').value='';$('area-importacao').open=false;limparPrevia();mensagem('mensagem-importacao','');pagina=1;}
       function grupoClienteMarine(cliente,referencia){
         const hoje=Date.parse(referencia+'T00:00:00Z'),compra=Date.parse(String(cliente.ultima_compra||'').slice(0,10)+'T00:00:00Z');
         const dias=Number.isFinite(hoje)&&Number.isFinite(compra)?Math.floor((hoje-compra)/86400000):null;
-        if(dias===null)return {chave:'sem_data',titulo:'Sem data de compra',descricao:'Data não informada',dias};
+        if(dias===null)return {chave:'sem_data',titulo:'Sem compras identificadas',descricao:'Nenhuma compra no histórico disponível da planilha',dias};
         if(dias<0)return {chave:'futura',titulo:'Data de compra futura',descricao:'Confira a data na planilha importada',dias};
         const faixas=[[30,'Até 30 dias','Compras mais recentes'],[90,'De 31 a 90 dias','Última compra neste intervalo'],[180,'De 91 a 180 dias','Última compra neste intervalo'],[365,'De 181 a 365 dias','Última compra neste intervalo']];
         for(const [limite,titulo,descricao] of faixas)if(dias<=limite)return {chave:String(limite),titulo,descricao,dias};
@@ -78,15 +91,17 @@
       }
       function linha(c){
         const tr=document.createElement('tr');tr.className='linha-cliente';
-        const nome=document.createElement('td');nome.className='nome-cliente';nome.textContent=c.nome;tr.append(nome);
+        const nome=document.createElement('td');nome.className='nome-cliente';
+        if(c.cnpj){const abrir=document.createElement('button');abrir.type='button';abrir.className='nome-abrir';abrir.dataset.evolucaoCliente=c.cnpj;abrir.textContent=c.nome;abrir.title='Ver compras mês a mês e evolução';nome.append(abrir);}else nome.textContent=c.nome;tr.append(nome);
         const email=document.createElement('td');
         if(c.email){const a=document.createElement('a');a.className='email-cliente';a.href='mailto:'+encodeURIComponent(c.email);a.textContent=c.email;email.append(a);}
         else{const badge=document.createElement('span');badge.className='sem-email';badge.textContent='Sem e-mail';email.append(badge);}tr.append(email);
         const frequencia=document.createElement('td'),badge=document.createElement('span');badge.className='frequencia-cliente';badge.textContent=c.frequencia_meses===null?'Sem média definida':numero.format(Number(c.frequencia_meses))+' meses';frequencia.append(badge);tr.append(frequencia);
-        const ticket=document.createElement('td');ticket.className='ticket-cliente';ticket.textContent=moeda.format(Number(c.ticket_medio));tr.append(ticket);
-        const ultima=document.createElement('td');ultima.textContent=data(c.ultima_compra);
+        const ticket=document.createElement('td');ticket.className='ticket-cliente';ticket.textContent=c.ticket_medio===null?'—':moeda.format(Number(c.ticket_medio));tr.append(ticket);
+        const ultima=document.createElement('td');ultima.textContent=c.ultima_compra?data(c.ultima_compra):'Sem compra identificada';
         const grupo=grupoClienteMarine(c,dataReferencia||new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'}));
         if(grupo.dias!==null&&grupo.dias>=0){const detalhe=document.createElement('small');detalhe.className='dias-compra';detalhe.textContent=grupo.dias===0?'Hoje':grupo.dias===1?'Há 1 dia':'Há '+grupo.dias+' dias';ultima.append(detalhe);}tr.append(ultima);
+        if(c.cnpj){const td=document.createElement('td'),botao=document.createElement('button');botao.type='button';botao.className='evolucao-botao evolucao-'+(c.evolucao_status||'sem_historico');botao.dataset.evolucaoCliente=c.cnpj;botao.textContent=textoEvolucao(c.evolucao_status,c.evolucao_percentual);botao.title=c.historico_disponivel?'Últimos 3 meses completos × 3 anteriores, na planilha até '+data(c.historico_fim)+'. Clique para detalhes.':'Importe o novo Excel do CRM para habilitar o histórico mensal.';td.append(botao);tr.append(td);}
         return tr;
       }
       function renderizarClientes(){
@@ -95,19 +110,19 @@
         for(const cliente of clientesAtuais){
           const grupo=grupoClienteMarine(cliente,dataReferencia);
           if(agrupar&&grupo.chave!==anterior){
-            const tr=document.createElement('tr'),td=document.createElement('td'),titulo=document.createElement('strong'),descricao=document.createElement('span');tr.className='grupo-clientes';td.colSpan=5;titulo.textContent=grupo.titulo;descricao.textContent=grupo.descricao;td.append(titulo,descricao);tr.append(td);corpo.append(tr);anterior=grupo.chave;
+            const tr=document.createElement('tr'),td=document.createElement('td'),titulo=document.createElement('strong'),descricao=document.createElement('span');tr.className='grupo-clientes';td.colSpan=6;titulo.textContent=grupo.titulo;descricao.textContent=grupo.descricao;td.append(titulo,descricao);tr.append(td);corpo.append(tr);anterior=grupo.chave;
           }
           corpo.append(linha(cliente));
         }
-        if(!clientesAtuais.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=5;td.className='vazio';td.textContent='Nenhum cliente neste filtro. Tente outra combinação ou atualize a planilha em Atualizar dados.';tr.append(td);corpo.append(tr);}
+        if(!clientesAtuais.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=6;td.className='vazio';td.textContent='Nenhum cliente neste filtro. Tente outra combinação ou atualize a planilha em Atualizar dados.';tr.append(td);corpo.append(tr);}
       }
       function descreverFiltros(){
         const partes=[];
         if($('busca').value.trim())partes.push('Busca: '+$('busca').value.trim());
-        for(const [id,padrao] of [['periodo','todos'],['email','todos'],['frequencia','todas']])if($(id).value!==padrao)partes.push($(id).selectedOptions[0].textContent);
+        for(const [id,padrao] of [['periodo','todos'],['email','todos'],['frequencia','todas'],['movimento','todos'],['evolucao','todas']])if($(id).value!==padrao)partes.push($(id).selectedOptions[0].textContent);
         if($('ticket-min').value)partes.push('Ticket a partir de '+moeda.format(Number($('ticket-min').value)));
         if($('ticket-max').value)partes.push('Ticket até '+moeda.format(Number($('ticket-max').value)));
-        $('filtros-ativos').textContent=partes.length?'Filtros ativos: '+partes.join(' · '):'Toda a base importada · Clientes com compras nos últimos 24 meses';
+        $('filtros-ativos').textContent=partes.length?'Filtros ativos: '+partes.join(' · '):'Toda a base importada · Clientes com e sem compras';
       }
       async function api(caminho,op={}){
         const r=await fetch(prefixo+caminho,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(65000),...op});
@@ -119,7 +134,7 @@
       async function carregar(){
         const seq=++sequencia;$('anterior').disabled=true;$('proxima').disabled=true;$('agrupar').disabled=true;document.querySelector('.grade').setAttribute('aria-busy','true');mensagem('mensagem','Carregando clientes...');
         try{
-          const d=await api('/dados?'+new URLSearchParams({pagina:String(pagina),busca:$('busca').value.trim(),periodo:$('periodo').value,email:$('email').value,ordem:$('ordem').value,frequencia:$('frequencia').value,ticket_min:$('ticket-min').value,ticket_max:$('ticket-max').value}));if(seq!==sequencia)return;
+          const d=await api('/dados?'+new URLSearchParams({pagina:String(pagina),busca:$('busca').value.trim(),periodo:$('periodo').value,email:$('email').value,ordem:$('ordem').value,frequencia:$('frequencia').value,ticket_min:$('ticket-min').value,ticket_max:$('ticket-max').value,movimento:$('movimento').value,evolucao:$('evolucao').value}));if(seq!==sequencia)return;
           total=d.total;
           if(pagina>Math.max(1,Math.ceil(total/d.por_pagina))){pagina=Math.max(1,Math.ceil(total/d.por_pagina));return carregar();}
           clientesAtuais=d.clientes;dataReferencia=d.data_referencia||new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'});renderizarClientes();descreverFiltros();
@@ -141,23 +156,24 @@
       $('sair').addEventListener('click',async()=>{try{await api('/sair',{method:'POST'});mostrarEntrada();}catch(e){mensagem('mensagem',e.message,true);}});
       $('atualizar').addEventListener('click',()=>carregar());
       $('busca-form').addEventListener('submit',e=>{e.preventDefault();pagina=1;carregar();});
-      for(const id of ['periodo','email','ordem','frequencia'])$(id).addEventListener('change',()=>{if($('busca-form').reportValidity()){pagina=1;carregar();}});
+      for(const id of ['periodo','email','ordem','frequencia','movimento','evolucao'])$(id).addEventListener('change',()=>{if($('busca-form').reportValidity()){pagina=1;carregar();}});
       $('agrupar').addEventListener('change',()=>renderizarClientes());
       $('limpar-filtros').addEventListener('click',()=>{$('busca-form').reset();pagina=1;carregar();});
       $('anterior').addEventListener('click',()=>{if(pagina>1){pagina--;carregar();}});
       $('proxima').addEventListener('click',()=>{if(pagina*100<total){pagina++;carregar();}});
       $('arquivo').addEventListener('change',()=>{limparPrevia();mensagem('mensagem-importacao','');});
-      function bloquearImportacao(valor){ocupado=valor;for(const id of ['arquivo','conferir','confirmar','sair'])$(id).disabled=valor;}
+      $('publico-importacao').addEventListener('change',()=>{limparPrevia();mensagem('mensagem-importacao','');});
+      function bloquearImportacao(valor){ocupado=valor;for(const id of ['arquivo','conferir','confirmar','sair','publico-importacao'])$(id).disabled=valor;}
       $('conferir').addEventListener('click',async()=>{
         if(ocupado)return;limparPrevia();const arquivo=$('arquivo').files[0];
         if(!arquivo)return mensagem('mensagem-importacao','Selecione o Excel gerado no CRM.',true);
         if(!/\.xlsx$/i.test(arquivo.name)||arquivo.size>12*1024*1024)return mensagem('mensagem-importacao','Selecione um arquivo .xlsx de até 12 MB.',true);
         bloquearImportacao(true);mensagem('mensagem-importacao','Conferindo a planilha. Nenhum dado está sendo gravado.');
         try{
-          const body=new FormData();body.append('arquivo',arquivo);const d=await api('/importacao/conferir',{method:'POST',body});
+          const body=new FormData();body.append('arquivo',arquivo);body.append('publico',$('publico-importacao').value);const d=await api('/importacao/conferir',{method:'POST',body});
           tokenImportacao=d.token;$('resumo-importacao').textContent=`${d.total.toLocaleString('pt-BR')} clientes conferidos${d.sem_email?' · '+d.sem_email.toLocaleString('pt-BR')+' sem e-mail':''}. Prévia dos primeiros ${d.previa.length}:`;
           for(const c of d.previa)$('linhas-previa').append(linha(c));$('previa-importacao').hidden=false;$('confirmar').hidden=false;
-          mensagem('mensagem-importacao','Arquivo conferido. Ao confirmar, clientes ausentes da nova planilha deixarão de aparecer somente nesta lista de marketing.');
+          mensagem('mensagem-importacao','Arquivo conferido.'+(d.ignorados?` ${d.ignorados} cliente(s) fora do público selecionado foram ignorados.`:'')+(d.historico?' Histórico mensal incluído.':' Este Excel antigo não tem histórico mensal: gere o novo arquivo no CRM para habilitar a evolução.')+' Ao confirmar, clientes ausentes da lista nova deixarão de aparecer somente no marketing.');
         }catch(e){mensagem('mensagem-importacao',e.message,true);}
         finally{bloquearImportacao(false);}
       });
@@ -172,6 +188,49 @@
         }catch(e){mensagem('mensagem-importacao',e.name==='TimeoutError'?'A confirmação demorou. Você pode tentar confirmar novamente; a mesma tentativa não duplica a importação.':e.message,true);}
         finally{bloquearImportacao(false);}
       });
+      function textoEvolucao(status,percentual){
+        const nomes={crescimento:'Crescimento',queda:'Queda',estavel:'Estável',retomada:'Comprou neste período',sem_movimento:'Sem compras nos períodos',sem_base:'Base insuficiente',sem_historico:'Importar histórico'};
+        return (nomes[status]||nomes.sem_historico)+(['crescimento','queda'].includes(status)&&percentual!==null?' '+numero.format(Math.abs(Number(percentual)))+'%':'');
+      }
+      function variacao(v){return v===null||v===undefined?'—':(Number(v)>0?'+':'')+numero.format(Number(v))+'%';}
+      function linhasMensais(cliente){
+        const mapa=new Map((cliente.historico_mensal||[]).map(m=>[m.mes,m])),linhas=[];
+        const cursor=new Date(cliente.historico_inicio.slice(0,7)+'-01T00:00:00Z'),fim=cliente.historico_fim.slice(0,7);
+        for(let i=0;i<26&&cursor.toISOString().slice(0,7)<=fim;i++,cursor.setUTCMonth(cursor.getUTCMonth()+1)){
+          const mes=cursor.toISOString().slice(0,7),m=mapa.get(mes)||{mes,pedidos:0,total:0},fimMes=new Date(Date.UTC(cursor.getUTCFullYear(),cursor.getUTCMonth()+1,0)).toISOString().slice(0,10);
+          linhas.push({...m,parcial:mes+'-01'<cliente.historico_inicio||fimMes>cliente.historico_fim});
+        }
+        return linhas.reverse();
+      }
+      async function carregarEvolucao(){
+        if(!clienteEvolucao)return;const seq=++sequenciaEvolucao;mensagem('mensagem-evolucao','Carregando a evolução...');$('comparativo-evolucao').hidden=true;$('historico-evolucao').hidden=true;$('nota-evolucao').textContent='';
+        try{
+          const d=await api('/cliente/'+encodeURIComponent(clienteEvolucao)+'?meses='+$('meses-evolucao').value);if(seq!==sequenciaEvolucao)return;
+          const c=d.cliente,r=d.comparacao;$('nome-evolucao').textContent=c.nome;$('email-evolucao').textContent=c.email||'Sem e-mail';
+          if(!c.historico_disponivel){mensagem('mensagem-evolucao','Este cliente ainda não tem histórico mensal importado. Gere o novo Excel no CRM e importe suas três abas.');return;}
+          mensagem('mensagem-evolucao',!r.disponivel?'A planilha não cobre os dois períodos completos. Selecione um intervalo menor.':r.status==='retomada'?'Houve compras no período atual e nenhuma no anterior. Sem base anterior, não calculamos porcentagem.':r.status==='sem_movimento'?'Não houve compras nos dois períodos comparados.':textoEvolucao(r.status,r.percentual)+' no total comprado.');
+          $('mensagem-evolucao').classList.toggle('erro',r.status==='queda');
+          if(r.disponivel){
+            $('periodo-anterior').textContent=data(r.anterior.inicio)+' a '+data(r.anterior.fim);$('periodo-atual').textContent=data(r.atual.inicio)+' a '+data(r.atual.fim);$('linhas-comparativo').replaceChildren();
+            const moedaOuVazio=v=>v===null?'—':moeda.format(v);
+            for(const [nome,antigo,atual,delta] of [['Total comprado',moeda.format(r.anterior.total),moeda.format(r.atual.total),r.percentual],['Quantidade de pedidos',r.anterior.pedidos,r.atual.pedidos,r.percentual_pedidos],['Ticket médio por pedido',moedaOuVazio(r.anterior.ticket_medio),moedaOuVazio(r.atual.ticket_medio),r.percentual_ticket]]){
+              const tr=document.createElement('tr');for(const v of [nome,antigo,atual,variacao(delta)]){const td=document.createElement('td');td.textContent=v;tr.append(td);}if(delta!==null)tr.lastChild.className=delta<0?'variacao-negativa':delta>0?'variacao-positiva':'';$('linhas-comparativo').append(tr);
+            }
+            $('comparativo-evolucao').hidden=false;
+          }
+          $('nota-evolucao').textContent='Dados da planilha até '+data(c.historico_fim)+'. Comparação por meses completos, somando as duas empresas. Sem valor no período anterior, não calculamos porcentagem. O ticket pode cair mesmo quando o total comprado permanece igual.';
+          const meses=linhasMensais(c),maior=Math.max(1,...meses.map(m=>m.total));$('linhas-mensais').replaceChildren();
+          for(const m of meses){
+            const tr=document.createElement('tr'),td=document.createElement('td');td.textContent=m.mes.slice(5)+'/'+m.mes.slice(0,4);
+            if(m.parcial){const badge=document.createElement('small');badge.className='parcial-mes';badge.textContent='Mês parcial';td.append(badge);}tr.append(td);
+            for(const v of [m.pedidos,moeda.format(m.total),m.pedidos?moeda.format(m.total/m.pedidos):'—']){const cell=document.createElement('td');cell.textContent=v;tr.append(cell);}
+            const cell=document.createElement('td'),barra=document.createElement('span'),parte=document.createElement('span');barra.className='barra-mensal';parte.style.width=Math.max(0,m.total/maior*100)+'%';barra.append(parte);cell.append(barra);tr.append(cell);$('linhas-mensais').append(tr);
+          }
+          $('historico-evolucao').hidden=false;
+        }catch(e){if(seq===sequenciaEvolucao)mensagem('mensagem-evolucao',e.message,true);}
+      }
+      document.addEventListener('click',e=>{const botao=e.target.closest('[data-evolucao-cliente]');if(!botao)return;clienteEvolucao=botao.dataset.evolucaoCliente;$('nome-evolucao').textContent='Carregando...';$('email-evolucao').textContent='';$('meses-evolucao').value='3';$('evolucao-modal').showModal();carregarEvolucao();});
+      $('meses-evolucao').addEventListener('change',()=>carregarEvolucao());$('fechar-evolucao').addEventListener('click',()=>$('evolucao-modal').close());$('evolucao-modal').addEventListener('close',()=>{sequenciaEvolucao++;clienteEvolucao=null;});
       api('/sessao').then(()=>mostrarPainel()).catch(()=>{});
     })();
   </script>

@@ -14,12 +14,26 @@ CREATE TABLE IF NOT EXISTS public.clientes_marine_marketing (
   nome text NOT NULL CHECK (length(trim(nome)) BETWEEN 1 AND 300),
   email text NOT NULL DEFAULT '' CHECK (length(email) <= 500),
   frequencia_meses numeric(12,4) CHECK (frequencia_meses >= 0),
-  ticket_medio numeric(18,2) NOT NULL CHECK (ticket_medio > 0),
-  ultima_compra date NOT NULL,
+  ticket_medio numeric(18,2) CHECK (ticket_medio > 0),
+  ultima_compra date,
   ativo boolean NOT NULL DEFAULT true,
   importacao_id uuid NOT NULL REFERENCES public.clientes_marine_marketing_importacoes(id),
   importado_em timestamptz NOT NULL DEFAULT now()
 );
+
+-- Compatível com a primeira versão: permite clientes sem compras e acrescenta histórico.
+ALTER TABLE public.clientes_marine_marketing
+  ALTER COLUMN ticket_medio DROP NOT NULL,
+  ALTER COLUMN ultima_compra DROP NOT NULL,
+  ADD COLUMN IF NOT EXISTS historico_disponivel boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS historico_inicio date,
+  ADD COLUMN IF NOT EXISTS historico_fim date,
+  ADD COLUMN IF NOT EXISTS historico_mensal jsonb NOT NULL DEFAULT '[]'::jsonb
+    CHECK (jsonb_typeof(historico_mensal)='array'),
+  ADD COLUMN IF NOT EXISTS pedidos_periodo integer CHECK (pedidos_periodo>=0),
+  ADD COLUMN IF NOT EXISTS evolucao_status text NOT NULL DEFAULT 'sem_historico'
+    CHECK (evolucao_status IN ('sem_historico','sem_base','crescimento','queda','estavel','retomada','sem_movimento')),
+  ADD COLUMN IF NOT EXISTS evolucao_percentual numeric;
 
 CREATE INDEX IF NOT EXISTS clientes_marine_marketing_nome_ativo
   ON public.clientes_marine_marketing(nome,cnpj) WHERE ativo;
@@ -64,12 +78,18 @@ BEGIN
   INSERT INTO public.clientes_marine_marketing_importacoes(id,arquivo,sha256,quantidade,importado_em)
   VALUES(p_importacao,p_arquivo,p_sha256,quantidade,momento);
 
-  INSERT INTO public.clientes_marine_marketing(cnpj,nome,email,frequencia_meses,ticket_medio,ultima_compra,ativo,importacao_id,importado_em)
-  SELECT cnpj,nome,coalesce(email,''),frequencia_meses,ticket_medio,ultima_compra,true,p_importacao,momento
-  FROM jsonb_to_recordset(p_clientes) AS c(cnpj text,nome text,email text,frequencia_meses numeric,ticket_medio numeric,ultima_compra date)
+  INSERT INTO public.clientes_marine_marketing(cnpj,nome,email,frequencia_meses,ticket_medio,ultima_compra,ativo,importacao_id,importado_em,
+    historico_disponivel,historico_inicio,historico_fim,historico_mensal,pedidos_periodo,evolucao_status,evolucao_percentual)
+  SELECT cnpj,nome,coalesce(email,''),frequencia_meses,ticket_medio,ultima_compra,true,p_importacao,momento,
+    coalesce(historico_disponivel,false),historico_inicio,historico_fim,coalesce(historico_mensal,'[]'::jsonb),pedidos_periodo,coalesce(evolucao_status,'sem_historico'),evolucao_percentual
+  FROM jsonb_to_recordset(p_clientes) AS c(cnpj text,nome text,email text,frequencia_meses numeric,ticket_medio numeric,ultima_compra date,
+    historico_disponivel boolean,historico_inicio date,historico_fim date,historico_mensal jsonb,pedidos_periodo integer,evolucao_status text,evolucao_percentual numeric)
+  WHERE true
   ON CONFLICT(cnpj) DO UPDATE SET nome=excluded.nome,email=excluded.email,
     frequencia_meses=excluded.frequencia_meses,ticket_medio=excluded.ticket_medio,
-    ultima_compra=excluded.ultima_compra,ativo=true,importacao_id=excluded.importacao_id,importado_em=excluded.importado_em;
+    ultima_compra=excluded.ultima_compra,ativo=true,importacao_id=excluded.importacao_id,importado_em=excluded.importado_em,
+    historico_disponivel=excluded.historico_disponivel,historico_inicio=excluded.historico_inicio,historico_fim=excluded.historico_fim,
+    historico_mensal=excluded.historico_mensal,pedidos_periodo=excluded.pedidos_periodo,evolucao_status=excluded.evolucao_status,evolucao_percentual=excluded.evolucao_percentual;
 
   -- Quem não veio na lista nova sai apenas desta tela. O cadastro principal é preservado.
   UPDATE public.clientes_marine_marketing SET ativo=false

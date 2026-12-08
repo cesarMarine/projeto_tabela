@@ -258,9 +258,28 @@ app.post('/api/clientes-marine/sair',(req,res)=>{
   marketingSessoes.delete(req.marketingSessao);limparClientesMarine();res.set('Set-Cookie',cookieClientesMarine(req,'',0));res.json({ok:true});
 });
 function erroClientesMarine(e,importacao=false){
-  if(['PGRST202','PGRST205','42P01','42883'].includes(e?.code))return 'Execute o SQL clientes-marine.sql no Supabase para habilitar esta tela.';
+  if(['PGRST202','PGRST205','42P01','42883','42703'].includes(e?.code))return 'Execute o SQL clientes-marine.sql atualizado no Supabase para habilitar esta tela.';
   if(e?.code==='P0001'&&/^(Outra importação|A lista contém|A tentativa de importação)/.test(e.message||''))return e.message;
   return importacao?'Não foi possível confirmar a importação. Você pode confirmar novamente; a mesma tentativa não duplica os dados.':'Não foi possível consultar os clientes agora. Tente novamente.';
+}
+function compararMesesClientesMarine(cliente,meses=3){
+  if(!cliente.historico_disponivel)return {disponivel:false,status:'sem_historico',percentual:null};
+  const inicio=cliente.historico_inicio,fim=cliente.historico_fim;
+  const marco=new Date(String(fim).slice(0,7)+'-01T00:00:00Z');
+  if(!Number.isFinite(marco.getTime()))return {disponivel:false,status:'sem_base',percentual:null};
+  const deslocar=n=>{const d=new Date(marco);d.setUTCMonth(d.getUTCMonth()+n);return d.toISOString().slice(0,10);};
+  const diaAnterior=s=>new Date(Date.parse(s+'T00:00:00Z')-86400000).toISOString().slice(0,10);
+  const atual={inicio:deslocar(-meses),fim:diaAnterior(deslocar(0))},anterior={inicio:deslocar(-2*meses),fim:diaAnterior(atual.inicio)};
+  if(!inicio||inicio>anterior.inicio||fim<atual.fim)return {disponivel:false,status:'sem_base',percentual:null,atual,anterior};
+  const somar=p=>{
+    let centavos=0,pedidos=0;
+    for(const m of cliente.historico_mensal||[])if(m.mes>=p.inicio.slice(0,7)&&m.mes<=p.fim.slice(0,7)){centavos+=Math.round(Number(m.total)*100);pedidos+=Number(m.pedidos);}
+    return {...p,total:centavos/100,pedidos,ticket_medio:pedidos?Math.round(centavos/pedidos)/100:null};
+  };
+  const a=somar(atual),b=somar(anterior);
+  const variacao=(novo,antigo)=>antigo>0?Math.round((novo-antigo)*10000/antigo)/100:null;
+  const status=b.total===0?(a.total>0?'retomada':'sem_movimento'):a.total>b.total?'crescimento':a.total<b.total?'queda':'estavel';
+  return {disponivel:true,status,meses,percentual:variacao(a.total,b.total),percentual_pedidos:variacao(a.pedidos,b.pedidos),percentual_ticket:a.ticket_medio!==null&&b.ticket_medio!==null?variacao(a.ticket_medio,b.ticket_medio):null,atual:a,anterior:b};
 }
 function filtrosClientesMarine(query,agora=new Date()){
   const pagina=Number(query.pagina||1);
@@ -269,18 +288,20 @@ function filtrosClientesMarine(query,agora=new Date()){
   const periodo=String(query.periodo||'todos'),email=String(query.email||'todos'),frequencia=String(query.frequencia||'todas'),ordem=String(query.ordem||'recentes');
   if(!['todos','30','90','180','365','mais365'].includes(periodo)||!['todos','com','sem'].includes(email)||!['todas','1','3','6','mais6','sem_media'].includes(frequencia)||!['recentes','nome','maior_ticket','menor_ticket','frequencia'].includes(ordem))throw Error('Filtro inválido.');
   const valor=v=>{if(v===undefined||v==='')return null;const n=Number(v);if(!/^\d+(?:\.\d{1,2})?$/.test(String(v))||!Number.isFinite(n)||n<0||n>1e12)throw Error('Informe valores de ticket válidos.');return n;};
+  const movimento=String(query.movimento||'todos'),evolucao=String(query.evolucao||'todas');
+  if(!['todos','com','sem','nunca'].includes(movimento)||!['todas','crescimento','queda','estavel','retomada','sem_movimento','sem_historico'].includes(evolucao))throw Error('Filtro inválido.');
   const minimo=valor(query.ticket_min),maximo=valor(query.ticket_max);
   if(minimo!==null&&maximo!==null&&minimo>maximo)throw Error('O ticket mínimo não pode ser maior que o máximo.');
   const hoje=agora.toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'});
-  return {pagina,busca,periodo,email,frequencia,ordem,minimo,maximo,hoje};
+  return {pagina,busca,periodo,email,frequencia,ordem,minimo,maximo,hoje,movimento,evolucao};
 }
 app.get('/api/clientes-marine/dados',async(req,res)=>{
   let filtros;
   try{filtros=filtrosClientesMarine(req.query);}catch(e){return res.status(400).json({ok:false,erro:e.message});}
-  const {pagina,busca,periodo,email,frequencia,ordem,minimo,maximo,hoje}=filtros;
+  const {pagina,busca,periodo,email,frequencia,ordem,minimo,maximo,hoje,movimento,evolucao}=filtros;
   try{
     const resultado=await cacheConsultas.obter('marketing:clientes:'+JSON.stringify(filtros),300000,async()=>{
-      let consulta=supabase.from('clientes_marine_marketing').select('nome,email,frequencia_meses,ticket_medio,ultima_compra,importado_em',{count:'exact'}).eq('ativo',true);
+      let consulta=supabase.from('clientes_marine_marketing').select('cnpj,nome,email,frequencia_meses,ticket_medio,ultima_compra,importado_em,historico_disponivel,historico_fim,evolucao_status,evolucao_percentual',{count:'exact'}).eq('ativo',true);
       if(busca)consulta=consulta.or(`nome.ilike.%${busca}%,email.ilike.%${busca}%`);
       if(periodo!=='todos'){
         const limite=new Date(hoje+'T00:00:00Z');limite.setUTCDate(limite.getUTCDate()-Number(periodo==='mais365'?365:periodo));
@@ -292,8 +313,10 @@ app.get('/api/clientes-marine/dados',async(req,res)=>{
       if(['1','3','6'].includes(frequencia))consulta=consulta.lte('frequencia_meses',Number(frequencia));
       else if(frequencia==='mais6')consulta=consulta.gt('frequencia_meses',6);
       else if(frequencia==='sem_media')consulta=consulta.is('frequencia_meses',null);
-      if(ordem==='recentes')consulta=consulta.order('ultima_compra',{ascending:false});
-      else if(ordem==='maior_ticket'||ordem==='menor_ticket')consulta=consulta.order('ticket_medio',{ascending:ordem==='menor_ticket'});
+      if(movimento==='com')consulta=consulta.gt('ticket_medio',0);else if(movimento==='sem')consulta=consulta.is('ticket_medio',null);else if(movimento==='nunca')consulta=consulta.is('ultima_compra',null);
+      if(evolucao!=='todas')consulta=consulta.eq('evolucao_status',evolucao);
+      if(ordem==='recentes')consulta=consulta.order('ultima_compra',{ascending:false,nullsFirst:false});
+      else if(ordem==='maior_ticket'||ordem==='menor_ticket')consulta=consulta.order('ticket_medio',{ascending:ordem==='menor_ticket',nullsFirst:false});
       else if(ordem==='frequencia')consulta=consulta.order('frequencia_meses',{ascending:true,nullsFirst:false});
       const {data,error,count}=await consulta.order('nome').order('cnpj').range((pagina-1)*100,pagina*100-1);
       if(error)throw error;
@@ -302,12 +325,23 @@ app.get('/api/clientes-marine/dados',async(req,res)=>{
     res.json({ok:true,...resultado});
   }catch(e){res.status(503).json({ok:false,erro:erroClientesMarine(e)});}
 });
+app.get('/api/clientes-marine/cliente/:cnpj',async(req,res)=>{
+  const cnpj=String(req.params.cnpj||''),meses=Number(req.query.meses||3);
+  if(!/^\d{14}$/.test(cnpj)||![1,3,6].includes(meses))return res.status(400).json({ok:false,erro:'Selecione um cliente e um intervalo válido.'});
+  try{
+    const cliente=await cacheConsultas.obter('marketing:clientes:detalhe:'+cnpj,300000,async()=>{
+      const {data,error}=await supabase.from('clientes_marine_marketing').select('nome,email,frequencia_meses,ticket_medio,ultima_compra,historico_disponivel,historico_inicio,historico_fim,historico_mensal').eq('cnpj',cnpj).eq('ativo',true).maybeSingle();if(error)throw error;return data;
+    });
+    if(!cliente)return res.status(404).json({ok:false,erro:'Cliente não encontrado na lista atual.'});
+    res.json({ok:true,cliente,comparacao:compararMesesClientesMarine(cliente,meses)});
+  }catch(e){res.status(503).json({ok:false,erro:erroClientesMarine(e)});}
+});
 const marketingUpload=multer({storage:multer.memoryStorage(),limits:{fileSize:12*1024*1024,files:1,fields:2}});
 function receberExcelClientesMarine(req,res,next){
   marketingUpload.single('arquivo')(req,res,e=>e?res.status(e.code==='LIMIT_FILE_SIZE'?413:400).json({ok:false,erro:e.code==='LIMIT_FILE_SIZE'?'O Excel deve ter até 12 MB.':'Não foi possível receber o arquivo.'}):next());
 }
 function lerExcelClientesMarine(buffer){
-  const wb=XLSX.read(buffer,{type:'buffer',cellDates:false,sheetRows:30002,sheets:0});
+  const wb=XLSX.read(buffer,{type:'buffer',cellDates:false,sheetRows:200002});
   const ws=wb.Sheets[wb.SheetNames[0]];
   if(!ws?.['!ref'])throw Error('A planilha está vazia.');
   if(XLSX.utils.decode_range(ws['!fullref']||ws['!ref']).e.r>30000)throw Error('A planilha deve ter no máximo 30000 clientes.');
@@ -317,6 +351,12 @@ function lerExcelClientesMarine(buffer){
   const campos=['NOME DO CLIENTE','EMAIL DO CLIENTE','FREQUENCIA MEDIA DE COMPRAS EM MESES','TICKET MEDIO DO PEDIDO','DATA DA ULTIMA COMPRA','CNPJ'];
   if(campos.some(c=>cabecalho.filter(v=>v===c).length!==1))throw Error('Use o Excel gerado em gererclientes.html, com os cinco campos e o CNPJ interno.');
   const indices=campos.map(c=>cabecalho.indexOf(c)),clientes=[],vistos=new Set();
+  let informacoes=null;
+  if(wb.Sheets.Informacoes){
+    const meta=Object.fromEntries(XLSX.utils.sheet_to_json(wb.Sheets.Informacoes,{header:1,raw:true}).slice(1).map(r=>[String(r[0]),String(r[1]??'')]));
+    if(meta.VERSAO!=='2'||!/^\d{4}-\d{2}-\d{2}$/.test(meta.INICIO)||!/^\d{4}-\d{2}-\d{2}$/.test(meta.FIM)||meta.INICIO>meta.FIM||!wb.Sheets['Historico mensal'])throw Error('A planilha contém informações de histórico inválidas. Gere novamente no CRM.');
+    informacoes={inicio:meta.INICIO,fim:meta.FIM};
+  }
   const numero=(v,opcional)=>{
     if(v===null||v===undefined||String(v).trim()===''){if(opcional)return null;throw Error('ticket médio não informado. Gere novamente o Excel do CRM.');}
     if(typeof v!=='number'&&!/^\d+(?:[.,]\d+)?$/.test(String(v).trim()))throw Error('valor numérico inválido.');
@@ -331,6 +371,10 @@ function lerExcelClientesMarine(buffer){
     const iso=`${ano}-${String(mes).padStart(2,'0')}-${String(dia).padStart(2,'0')}`,d=new Date(iso+'T00:00:00Z');
     if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==iso)throw Error('data da última compra inválida.');return iso;
   };
+  if(informacoes){
+    informacoes.inicio=data(informacoes.inicio);informacoes.fim=data(informacoes.fim);
+    if(Date.parse(informacoes.fim)-Date.parse(informacoes.inicio)>740*86400000)throw Error('A planilha contém uma janela de histórico maior que 24 meses. Gere novamente no CRM.');
+  }
   for(let i=0;i<linhas.length;i++){
     if(linhas[i].every(v=>v===null||String(v).trim()===''))continue;
     try{
@@ -340,24 +384,47 @@ function lerExcelClientesMarine(buffer){
       if(vistos.has(cnpj))throw Error('CNPJ repetido. Gere novamente a lista no CRM.');
       const nome=String(nomeRaw??'').trim(),email=String(emailRaw??'').trim();
       if(!nome||nome.length>300||email.length>500)throw Error('nome ou e-mail inválido.');
-      const frequencia_meses=numero(freqRaw,true),ticket_medio=numero(ticketRaw,false);
-      if(ticket_medio<=0)throw Error('ticket médio precisa ser maior que zero.');
-      clientes.push({cnpj,nome,email,frequencia_meses,ticket_medio,ultima_compra:data(dataRaw)});vistos.add(cnpj);
+      const frequencia_meses=numero(freqRaw,true),ticket_medio=numero(ticketRaw,Boolean(informacoes));
+      if(ticket_medio!==null&&ticket_medio<=0)throw Error('ticket médio precisa ser maior que zero.');
+      const ultima_compra=informacoes&&(dataRaw===null||dataRaw===undefined||dataRaw==='')?null:data(dataRaw);
+      clientes.push({cnpj,nome,email,frequencia_meses,ticket_medio,ultima_compra,historico_disponivel:Boolean(informacoes),historico_inicio:informacoes?.inicio||null,historico_fim:informacoes?.fim||null,historico_mensal:[],pedidos_periodo:null,evolucao_status:'sem_historico',evolucao_percentual:null});vistos.add(cnpj);
     }catch(e){throw Error(`Linha ${i+2}: ${e.message}`);}
   }
   if(!clientes.length)throw Error('A planilha não contém clientes. Nenhum dado foi alterado.');
+  if(informacoes){
+    const sheet=wb.Sheets['Historico mensal'];
+    if(XLSX.utils.decode_range(sheet['!fullref']||sheet['!ref']).e.r>200000)throw Error('A planilha excede o limite de histórico.');
+    const rows=XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,defval:null}),titulo=(rows.shift()||[]).map(normal);
+    if(['CNPJ','MES','PEDIDOS','VALOR TOTAL'].some((v,i)=>titulo[i]!==v))throw Error('A planilha contém um histórico incompatível.');
+    const mapa=new Map(clientes.map(c=>[c.cnpj,c])),mesesVistos=new Set();
+    for(const row of rows){
+      if(row.every(v=>v===null||String(v).trim()===''))continue;
+      const cnpj=String(row[0]??'').replace(/\D/g,'').padStart(14,'0'),mes=String(row[1]??''),pedidos=Number(row[2]),total=numero(row[3],false),c=mapa.get(cnpj),chave=cnpj+':'+mes;
+      if(!c||!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)||mes<informacoes.inicio.slice(0,7)||mes>informacoes.fim.slice(0,7)||!Number.isSafeInteger(pedidos)||pedidos<=0||total<=0||mesesVistos.has(chave))throw Error('A planilha contém histórico duplicado, incompleto ou incompatível. Gere novamente no CRM.');
+      mesesVistos.add(chave);c.historico_mensal.push({mes,pedidos,total});
+    }
+    for(const c of clientes){
+      c.historico_mensal.sort((a,b)=>a.mes.localeCompare(b.mes));c.pedidos_periodo=c.historico_mensal.reduce((n,m)=>n+m.pedidos,0);
+      if((c.pedidos_periodo>0)!==(c.ticket_medio!==null)||c.pedidos_periodo>0&&!c.ultima_compra)throw Error('A planilha contém divergência entre cadastro e histórico. Gere novamente no CRM.');
+      if(c.pedidos_periodo){const total=c.historico_mensal.reduce((n,m)=>n+Math.round(m.total*100),0),ticket=Math.round(total/c.pedidos_periodo)/100;if(Math.abs(ticket-c.ticket_medio)>.011)throw Error('A planilha contém ticket diferente do histórico mensal. Gere novamente no CRM.');}
+      const comparacao=compararMesesClientesMarine(c);c.evolucao_status=comparacao.status;c.evolucao_percentual=comparacao.percentual;
+    }
+  }
   return clientes;
 }
 app.post('/api/clientes-marine/importacao/conferir',receberExcelClientesMarine,(req,res)=>{
   if(!req.file||!String(req.file.originalname||'').toLowerCase().endsWith('.xlsx'))return res.status(400).json({ok:false,erro:'Selecione o arquivo .xlsx gerado no CRM.'});
   limparClientesMarine();
   try{
-    const linhas=lerExcelClientesMarine(req.file.buffer);
+    const publico=String(req.body?.publico||'todos_com_email');
+    if(!['todos_com_email','compradores'].includes(publico))throw Error('A planilha requer um público válido para importação.');
+    const todos=lerExcelClientesMarine(req.file.buffer),linhas=todos.filter(c=>publico==='todos_com_email'?Boolean(c.email.trim()):c.ticket_medio!==null);
+    if(!linhas.length)throw Error('A planilha não contém clientes para o público selecionado.');
     for(const [k,p] of marketingPrevias)if(p.sessao===req.marketingSessao&&!p.ocupada)marketingPrevias.delete(k);
     if(marketingPrevias.size>=5)return res.status(503).json({ok:false,erro:'Há outras planilhas em conferência. Aguarde alguns minutos.'});
     const token=marketingRandomBytes(32).toString('hex'),importacao=monitorPedidosUUID();
     marketingPrevias.set(token,{sessao:req.marketingSessao,ate:Date.now()+600000,linhas,importacao,arquivo:String(req.file.originalname).replace(/[\\/]/g,'_').slice(0,200),sha256:monitorPedidosHash('sha256').update(req.file.buffer).digest('hex')});
-    res.json({ok:true,token,total:linhas.length,sem_email:linhas.filter(c=>!c.email).length,previa:linhas.slice(0,5).map(({cnpj,...c})=>c)});
+    res.json({ok:true,token,total:linhas.length,ignorados:todos.length-linhas.length,sem_email:linhas.filter(c=>!c.email).length,historico:linhas.some(c=>c.historico_disponivel),previa:linhas.slice(0,5).map(({cnpj,...c})=>c)});
   }catch(e){res.status(400).json({ok:false,erro:e.message.startsWith('Linha ')||/^(Use o Excel|A planilha)/.test(e.message)?e.message:'Não foi possível ler o Excel. Use o arquivo gerado no CRM.'});}
 });
 app.post('/api/clientes-marine/importacao/confirmar',async(req,res)=>{
