@@ -11,6 +11,7 @@
     .evolucao-botao{padding:7px 9px;font-size:11px;background:#edf4fa;color:#38607f;border:1px solid #d6e4ef;white-space:normal;min-width:108px}.evolucao-queda{background:#fff0ed;color:#ac3628;border-color:#f1cdc4}.evolucao-crescimento{background:#eaf7ef;color:#167548;border-color:#bfdfcb}.evolucao-retomada{background:#eaf4ff;color:#175b92;border-color:#c8dcf0}.evolucao-estavel{background:#f0f5fa;color:#46657d}.nome-abrir{background:none;color:#183e5c;font-size:14px;padding:0;text-align:left;line-height:1.5}.nome-abrir:hover{text-decoration:underline}.filtros-extras{max-width:none;grid-template-columns:repeat(3,minmax(160px,1fr))}.escopo-importacao{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;color:#47647c;margin:12px 0;max-width:480px}.dialogo-evolucao{padding:0;border:0;border-radius:12px;width:1050px;max-width:95vw;max-height:90vh;overflow:auto;color:#19344c;box-shadow:0 25px 80px #143a5b40}.dialogo-evolucao::backdrop{background:#102d4d88}.topo-evolucao{background:#143f60;color:white;padding:20px 23px;display:flex;justify-content:space-between;gap:18px;align-items:start;position:sticky;top:0;z-index:3}.topo-evolucao h2{font-size:21px;margin:5px 0 7px}.topo-evolucao p{margin:0;font-size:12px;color:#c6dbe9;overflow-wrap:anywhere}.topo-evolucao .rotulo{color:#a9cee5}.topo-evolucao button{background:#ffffff12;border:1px solid #ffffff40;padding:6px 11px}.conteudo-evolucao{padding:20px 23px}.controles-evolucao{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:15px}.controles-evolucao select{max-width:320px}.comparativo-grade{overflow:auto;border:1px solid #d7e3ee;border-radius:8px}.comparativo-grade th{position:static;font-size:11px}.comparativo-grade td{font-size:14px;width:auto;min-width:0;padding:13px}.comparativo-grade td:first-child{width:28%;font-weight:700}.variacao-positiva{color:#167548;font-weight:800}.variacao-negativa{color:#ac3628;font-weight:800}.mensal-titulo{font-size:16px;margin:24px 0 7px}.observacao-evolucao{font-size:12px;line-height:1.6;color:#678095;margin:12px 0}.barra-mensal{display:block;background:#d8e9f5;height:7px;width:110px;max-width:100%;border-radius:4px;overflow:hidden}.barra-mensal span{display:block;background:#1876b2;height:100%;border-radius:4px}.parcial-mes{display:block;color:#9a6a15;font-size:10px;font-weight:400}.comparativo-grade th small{display:block;font-weight:400;letter-spacing:0;font-size:10px;margin-top:4px}.dialogo-evolucao .mensagem{margin-top:0}@media(max-width:650px){.filtros-extras{grid-template-columns:1fr}.conteudo-evolucao{padding:15px}.controles-evolucao{align-items:start;flex-direction:column}.topo-evolucao{padding:17px}.comparativo-grade td{white-space:nowrap}}
     .exclusao-cliente{display:flex;justify-content:space-between;align-items:center;gap:14px;border-top:1px solid #e0e8f0;padding-top:16px;margin-top:22px}.exclusao-cliente p{margin:0;color:#71879a;font-size:12px;line-height:1.6;max-width:660px}.botao-excluir-cliente{background:#fff1ee;color:#a33325;border:1px solid #efc7bf;flex-shrink:0}@media(max-width:650px){.exclusao-cliente{align-items:start;flex-direction:column}}
     .perfil-marcas{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}.perfil-marca{font-size:10px;line-height:1.4;font-weight:700;background:#eaf1f8;color:#345d7d;border:1px solid #d5e2ee;border-radius:5px;padding:4px 7px}.situacao-atrasado{background:#fff0e8;color:#9a4020;border-color:#f0cfbb}.situacao-habitual{background:#edf7f0;color:#23724a;border-color:#cce5d5}.situacao-retorno{background:#e7f2ff;color:#145e9d;border-color:#c7ddf4}.guia-perfis{margin:0 0 12px;background:#fff;border:1px solid #d7e3ee;border-radius:8px}.guia-perfis summary{font-size:12px}.guia-perfis-conteudo{padding:0 16px 14px;color:#526e84;font-size:12px;line-height:1.65}.guia-perfis-conteudo p{margin:8px 0}.perfil-detalhe{border:1px solid #cbdfee;background:#f1f7fc;border-radius:8px;padding:13px 15px;margin-bottom:16px;font-size:12px;line-height:1.65}.perfil-detalhe p{margin:5px 0}.perfil-detalhe .perfil-marcas{margin:0 0 8px}.perfil-alerta{font-size:11px;color:#755425;margin:6px 0 0}
+    #exportar-excel{background:#08794a;color:white;padding:8px 13px;margin-left:0}.senha-detalhes{border:0;border-radius:12px;width:390px;max-width:94vw;padding:25px;color:#19344c;box-shadow:0 20px 70px #143a5b55}.senha-detalhes::backdrop{background:#102d4d99}.senha-detalhes h2{font-size:20px;margin:0 0 10px}.senha-detalhes p{font-size:13px;line-height:1.6;color:#62778b}.senha-detalhes label{display:block;font-size:12px;font-weight:700;margin:16px 0 7px}.senha-detalhes input{width:100%}.senha-detalhes-acoes{display:flex;justify-content:flex-end;gap:8px;margin-top:17px}
   </style>
 </head>
 <body>
@@ -56,7 +57,7 @@
           <label>COMPRAS NOS ÚLTIMOS 24 MESES<select id="movimento"><option value="todos">Todos os clientes</option><option value="com">Com compras no período</option><option value="sem">Sem compras no período</option><option value="nunca">Sem compras na base disponível</option></select></label>
           <label>EVOLUÇÃO · ÚLTIMOS 3 MESES FECHADOS<select id="evolucao"><option value="todas">Todas as situações</option><option value="crescimento">Crescimento no total comprado</option><option value="queda">Queda no total comprado</option><option value="estavel">Total comprado estável</option><option value="retomada">Comprou só no período atual</option><option value="sem_movimento">Sem compras nos dois períodos</option><option value="sem_historico">Sem histórico mensal importado</option></select></label>
         </div></details>
-        <div class="opcoes-grade"><label title="Disponível na ordem Compras mais recentes"><input id="agrupar" type="checkbox" checked>Separar por período de compra</label><button id="limpar-filtros" type="button">Limpar filtros</button></div>
+        <div class="opcoes-grade"><label title="Disponível na ordem Compras mais recentes"><input id="agrupar" type="checkbox" checked>Separar por período de compra</label><span>Excel inclui todas as páginas do filtro aplicado.</span><button id="exportar-excel" type="button" disabled>Gerar Excel do filtro</button><button id="limpar-filtros" type="button">Limpar filtros</button></div>
       </form>
       <details class="guia-perfis"><summary>Como entender o perfil, a recompra e a evolução?</summary><div class="guia-perfis-conteudo">
         <p><strong>São três leituras diferentes:</strong> perfil é o ritmo habitual de compra; recompra indica se o intervalo atual merece atenção; evolução compara o valor total dos períodos escolhidos. Uma queda em três meses não significa, sozinha, perda de um cliente que compra poucas vezes ao ano.</p>
@@ -82,15 +83,20 @@
       <div class="exclusao-cliente"><p>A exclusão remove este cliente e seu histórico somente da lista de marketing. O cadastro original e os pedidos ficam preservados. Uma importação futura poderá incluí-lo novamente.</p><button id="excluir-cliente" type="button" class="botao-excluir-cliente" disabled>Excluir cliente do marketing</button></div>
     </div>
   </dialog>
+  <dialog id="senha-detalhes-dialogo" class="senha-detalhes" aria-labelledby="senha-detalhes-titulo"><form id="senha-detalhes-form">
+    <h2 id="senha-detalhes-titulo">Acesso aos detalhes</h2><p>A lista e o Excel continuam disponíveis. Para consultar o histórico individual, informe a senha adicional. A liberação dura 15 minutos nesta sessão.</p>
+    <label for="senha-detalhes-input">Senha dos detalhes</label><input id="senha-detalhes-input" type="password" autocomplete="off" maxlength="200" required>
+    <div id="senha-detalhes-erro" class="mensagem erro" role="alert" hidden></div><div class="senha-detalhes-acoes"><button id="senha-detalhes-cancelar" type="button" class="secundario">Cancelar</button><button id="senha-detalhes-entrar" type="submit">Abrir detalhes</button></div>
+  </form></dialog>
   <script>
     (()=>{
       const $=id=>document.getElementById(id),prefixo='/api/clientes-marine';
       const numero=new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}),moeda=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
-      let pagina=1,total=0,sequencia=0,tokenImportacao=null,ocupado=false,clientesAtuais=[],dataReferencia='',clienteEvolucao=null,sequenciaEvolucao=0,excluindoCliente=false;
+      let pagina=1,total=0,sequencia=0,tokenImportacao=null,ocupado=false,clientesAtuais=[],dataReferencia='',clienteEvolucao=null,sequenciaEvolucao=0,excluindoCliente=false,filtroAplicado=null,exportando=false;
       const data=v=>v?String(v).slice(0,10).split('-').reverse().join('/'):'—';
       function mensagem(id,texto,erro=false){$(id).hidden=!texto;$(id).textContent=texto;$(id).classList.toggle('erro',erro);}
       function limparPrevia(){tokenImportacao=null;$('confirmar').hidden=true;$('previa-importacao').hidden=true;$('linhas-previa').replaceChildren();$('resumo-importacao').textContent='';}
-      function mostrarEntrada(){sequencia++;sequenciaEvolucao++;clienteEvolucao=null;if($('evolucao-modal').open)$('evolucao-modal').close();$('nome-evolucao').textContent='';$('email-evolucao').textContent='';$('linhas-mensais').replaceChildren();$('linhas-comparativo').replaceChildren();$('painel').hidden=true;$('entrada').hidden=false;$('linhas').replaceChildren();$('total').textContent='';$('busca-form').reset();$('filtros-ativos').textContent='';clientesAtuais=[];$('arquivo').value='';$('area-importacao').open=false;limparPrevia();mensagem('mensagem-importacao','');pagina=1;}
+      function mostrarEntrada(){filtroAplicado=null;$('exportar-excel').disabled=true;if($('senha-detalhes-dialogo').open)$('senha-detalhes-dialogo').close('cancelar');sequencia++;sequenciaEvolucao++;clienteEvolucao=null;if($('evolucao-modal').open)$('evolucao-modal').close();$('nome-evolucao').textContent='';$('email-evolucao').textContent='';$('linhas-mensais').replaceChildren();$('linhas-comparativo').replaceChildren();$('painel').hidden=true;$('entrada').hidden=false;$('linhas').replaceChildren();$('total').textContent='';$('busca-form').reset();$('filtros-ativos').textContent='';clientesAtuais=[];$('arquivo').value='';$('area-importacao').open=false;limparPrevia();mensagem('mensagem-importacao','');pagina=1;}
       function grupoClienteMarine(cliente,referencia){
         const hoje=Date.parse(referencia+'T00:00:00Z'),compra=Date.parse(String(cliente.ultima_compra||'').slice(0,10)+'T00:00:00Z');
         const dias=Number.isFinite(hoje)&&Number.isFinite(compra)?Math.floor((hoje-compra)/86400000):null;
@@ -146,16 +152,17 @@
         const r=await fetch(prefixo+caminho,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(65000),...op});
         if(!r.headers.get('content-type')?.includes('application/json'))throw Error('Atualize o servidor para habilitar Clientes Marine.');
         const d=await r.json();
-        if(!r.ok||!d.ok){if(r.status===401&&caminho!=='/entrar')mostrarEntrada();throw Error(d.erro||'Não foi possível concluir a operação.');}
+        if(!r.ok||!d.ok){if(r.status===401&&caminho!=='/entrar')mostrarEntrada();const erro=Error(d.erro||'Não foi possível concluir a operação.');erro.codigo=d.codigo;throw erro;}
         return d;
       }
       async function carregar(){
-        const seq=++sequencia;$('anterior').disabled=true;$('proxima').disabled=true;$('agrupar').disabled=true;document.querySelector('.grade').setAttribute('aria-busy','true');mensagem('mensagem','Carregando clientes...');
+        const seq=++sequencia;$('exportar-excel').disabled=true;$('anterior').disabled=true;$('proxima').disabled=true;$('agrupar').disabled=true;document.querySelector('.grade').setAttribute('aria-busy','true');mensagem('mensagem','Carregando clientes...');
         try{
-          const d=await api('/dados?'+new URLSearchParams({pagina:String(pagina),busca:$('busca').value.trim(),periodo:$('periodo').value,email:$('email').value,ordem:$('ordem').value,frequencia:$('frequencia').value,ticket_min:$('ticket-min').value,ticket_max:$('ticket-max').value,movimento:$('movimento').value,evolucao:$('evolucao').value}));if(seq!==sequencia)return;
+          const filtros={pagina:String(pagina),busca:$('busca').value.trim(),periodo:$('periodo').value,email:$('email').value,ordem:$('ordem').value,frequencia:$('frequencia').value,ticket_min:$('ticket-min').value,ticket_max:$('ticket-max').value,movimento:$('movimento').value,evolucao:$('evolucao').value};
+          const d=await api('/dados?'+new URLSearchParams(filtros));if(seq!==sequencia)return;
           total=d.total;
           if(pagina>Math.max(1,Math.ceil(total/d.por_pagina))){pagina=Math.max(1,Math.ceil(total/d.por_pagina));return carregar();}
-          clientesAtuais=d.clientes;dataReferencia=d.data_referencia||new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'});renderizarClientes();descreverFiltros();
+          filtroAplicado={...filtros};$('exportar-excel').disabled=exportando;clientesAtuais=d.clientes;dataReferencia=d.data_referencia||new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'});renderizarClientes();descreverFiltros();
           $('total').textContent=`${total.toLocaleString('pt-BR')} cliente(s) no filtro`;
           $('pagina').textContent=`Página ${pagina} de ${Math.max(1,Math.ceil(total/d.por_pagina))}`;
           $('anterior').disabled=pagina<=1;$('proxima').disabled=pagina*d.por_pagina>=total;
@@ -173,6 +180,17 @@
       });
       $('sair').addEventListener('click',async()=>{try{await api('/sair',{method:'POST'});mostrarEntrada();}catch(e){mensagem('mensagem',e.message,true);}});
       $('atualizar').addEventListener('click',()=>carregar());
+      $('exportar-excel').addEventListener('click',async()=>{
+        if(exportando||!filtroAplicado)return;exportando=true;$('exportar-excel').disabled=true;const filtros={...filtroAplicado};
+        mensagem('mensagem','Gerando Excel de todas as páginas do filtro aplicado. Aguarde...');
+        try{
+          const r=await fetch(prefixo+'/excel?'+new URLSearchParams(filtros),{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(120000)});
+          if(!r.ok){const d=await r.json().catch(()=>({}));if(r.status===401)mostrarEntrada();throw Error(d.erro||'Não foi possível gerar o Excel.');}
+          if(!r.headers.get('content-type')?.includes('spreadsheetml'))throw Error('Atualize o servidor para habilitar a exportação.');
+          const url=URL.createObjectURL(await r.blob()),a=document.createElement('a');a.href=url;a.download='clientes-marine-filtro.xlsx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);mensagem('mensagem','Excel gerado com os clientes do filtro aplicado, incluindo todas as páginas.');
+        }catch(e){mensagem('mensagem',e.name==='TimeoutError'?'A exportação demorou. Tente novamente.':e.message,true);}
+        finally{exportando=false;$('exportar-excel').disabled=!filtroAplicado||document.querySelector('.grade').getAttribute('aria-busy')==='true';}
+      });
       $('busca-form').addEventListener('submit',e=>{e.preventDefault();pagina=1;carregar();});
       for(const id of ['periodo','email','ordem','frequencia','movimento','evolucao'])$(id).addEventListener('change',()=>{if($('busca-form').reportValidity()){pagina=1;carregar();}});
       $('agrupar').addEventListener('change',()=>renderizarClientes());
@@ -257,8 +275,21 @@
             const cell=document.createElement('td'),barra=document.createElement('span'),parte=document.createElement('span');barra.className='barra-mensal';parte.style.width=Math.max(0,m.total/maior*100)+'%';barra.append(parte);cell.append(barra);tr.append(cell);$('linhas-mensais').append(tr);
           }
           $('historico-evolucao').hidden=false;
-        }catch(e){if(seq===sequenciaEvolucao)mensagem('mensagem-evolucao',e.message,true);}
+        }catch(e){if(seq===sequenciaEvolucao){
+          if(e.codigo==='DETALHES_BLOQUEADOS'){
+            mensagem('mensagem-evolucao','Detalhes protegidos por senha adicional.');$('senha-detalhes-input').value='';mensagem('senha-detalhes-erro','');
+            if(!$('senha-detalhes-dialogo').open){$('senha-detalhes-dialogo').returnValue='';$('senha-detalhes-dialogo').showModal();}$('senha-detalhes-input').focus();
+          }else mensagem('mensagem-evolucao',e.message,true);
+        }}
       }
+      $('senha-detalhes-form').addEventListener('submit',async e=>{
+        e.preventDefault();$('senha-detalhes-entrar').disabled=true;
+        try{await api('/detalhes/entrar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({senha:$('senha-detalhes-input').value})});$('senha-detalhes-input').value='';$('senha-detalhes-dialogo').close('ok');await carregarEvolucao();}
+        catch(e){mensagem('senha-detalhes-erro',e.message,true);$('senha-detalhes-input').value='';$('senha-detalhes-input').focus();}
+        finally{$('senha-detalhes-entrar').disabled=false;}
+      });
+      $('senha-detalhes-cancelar').addEventListener('click',()=>$('senha-detalhes-dialogo').close('cancelar'));
+      $('senha-detalhes-dialogo').addEventListener('close',()=>{$('senha-detalhes-input').value='';if($('senha-detalhes-dialogo').returnValue!=='ok'&&$('evolucao-modal').open)$('evolucao-modal').close();});
       document.addEventListener('click',e=>{const botao=e.target.closest('[data-evolucao-cliente]');if(!botao)return;clienteEvolucao=botao.dataset.evolucaoCliente;$('nome-evolucao').textContent='Carregando...';$('email-evolucao').textContent='';$('meses-evolucao').value='3';$('evolucao-modal').showModal();carregarEvolucao();});
       $('meses-evolucao').addEventListener('change',()=>carregarEvolucao());$('fechar-evolucao').addEventListener('click',()=>$('evolucao-modal').close());$('evolucao-modal').addEventListener('close',()=>{sequenciaEvolucao++;clienteEvolucao=null;});
       $('evolucao-modal').addEventListener('cancel',e=>{if(excluindoCliente)e.preventDefault();});
