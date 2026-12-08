@@ -41,7 +41,7 @@ ALTER TABLE public.clientes_marine_marketing ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.clientes_marine_marketing_importacoes ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.clientes_marine_marketing FROM anon, authenticated;
 REVOKE ALL ON public.clientes_marine_marketing_importacoes FROM anon, authenticated;
-GRANT SELECT,INSERT,UPDATE ON public.clientes_marine_marketing TO service_role;
+GRANT SELECT,INSERT,UPDATE,DELETE ON public.clientes_marine_marketing TO service_role;
 GRANT SELECT,INSERT ON public.clientes_marine_marketing_importacoes TO service_role;
 
 CREATE OR REPLACE FUNCTION public.tabela_importar_clientes_marketing(
@@ -49,6 +49,7 @@ CREATE OR REPLACE FUNCTION public.tabela_importar_clientes_marketing(
 ) RETURNS jsonb
 LANGUAGE plpgsql SECURITY INVOKER
 SET search_path=pg_catalog,public
+SET statement_timeout='55s'
 AS $$
 DECLARE
   quantidade integer;
@@ -99,5 +100,93 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.tabela_importar_clientes_marketing(jsonb,uuid,text,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.tabela_importar_clientes_marketing(jsonb,uuid,text,text) TO service_role;
+-- Recebe lotes pequenos sem alterar a lista publicada.
+CREATE TABLE IF NOT EXISTS public.clientes_marine_marketing_lotes (
+  importacao_id uuid NOT NULL,
+  numero integer NOT NULL CHECK(numero>=0),
+  arquivo text NOT NULL CHECK(length(arquivo) BETWEEN 1 AND 200),
+  sha256 text NOT NULL CHECK(sha256 ~ '^[a-f0-9]{64}$'),
+  quantidade integer NOT NULL CHECK(quantidade BETWEEN 1 AND 30000),
+  clientes jsonb NOT NULL CHECK(jsonb_typeof(clientes)='array' AND jsonb_array_length(clientes) BETWEEN 1 AND 250),
+  criado_em timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY(importacao_id,numero)
+);
+ALTER TABLE public.clientes_marine_marketing_lotes ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.clientes_marine_marketing_lotes FROM PUBLIC,anon,authenticated;
+GRANT SELECT,INSERT,DELETE ON public.clientes_marine_marketing_lotes TO service_role;
+
+CREATE OR REPLACE FUNCTION public.tabela_preparar_clientes_marketing(
+  p_clientes jsonb,p_importacao uuid,p_arquivo text,p_sha256 text,p_numero integer,p_quantidade integer
+) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER
+SET search_path=pg_catalog,public SET statement_timeout='15s'
+AS $$
+DECLARE anterior public.clientes_marine_marketing_importacoes%ROWTYPE; recebidos integer;
+BEGIN
+  IF p_importacao IS NULL OR p_quantidade IS NULL OR p_quantidade NOT BETWEEN 1 AND 30000
+    OR p_numero IS NULL OR p_numero<0 OR p_numero*250>=p_quantidade
+    OR jsonb_typeof(p_clientes) IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'Lote de importação inválido.';
+  END IF;
+  IF jsonb_array_length(p_clientes)<>least(250,p_quantidade-p_numero*250) THEN
+    RAISE EXCEPTION 'Quantidade do lote inválida.';
+  END IF;
+  IF NOT pg_try_advisory_xact_lock(81208122026::bigint) THEN
+    RAISE EXCEPTION 'Outra importação de marketing está em andamento. Aguarde.';
+  END IF;
+  SELECT * INTO anterior FROM public.clientes_marine_marketing_importacoes WHERE id=p_importacao;
+  IF FOUND THEN
+    IF anterior.sha256 IS DISTINCT FROM p_sha256 OR anterior.quantidade<>p_quantidade THEN
+      RAISE EXCEPTION 'A tentativa de importação corresponde a outro arquivo.';
+    END IF;
+    RETURN jsonb_build_object('finalizada',true,'importados',anterior.quantidade,'repetida',true,'importado_em',anterior.importado_em);
+  END IF;
+  IF EXISTS(SELECT 1 FROM public.clientes_marine_marketing_lotes WHERE importacao_id=p_importacao
+    AND (arquivo IS DISTINCT FROM p_arquivo OR sha256 IS DISTINCT FROM p_sha256 OR quantidade<>p_quantidade
+      OR (numero=p_numero AND clientes IS DISTINCT FROM p_clientes))) THEN
+    RAISE EXCEPTION 'A tentativa de importação corresponde a outro arquivo.';
+  END IF;
+  IF p_numero=0 THEN
+    DELETE FROM public.clientes_marine_marketing_lotes WHERE criado_em<now()-interval '2 days' AND importacao_id<>p_importacao;
+  END IF;
+  INSERT INTO public.clientes_marine_marketing_lotes(importacao_id,numero,arquivo,sha256,quantidade,clientes)
+    VALUES(p_importacao,p_numero,p_arquivo,p_sha256,p_quantidade,p_clientes) ON CONFLICT DO NOTHING;
+  SELECT sum(jsonb_array_length(clientes)) INTO recebidos FROM public.clientes_marine_marketing_lotes WHERE importacao_id=p_importacao;
+  RETURN jsonb_build_object('recebidos',recebidos,'total',p_quantidade,'finalizada',false);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.tabela_concluir_clientes_marketing(p_importacao uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER
+SET search_path=pg_catalog,public SET statement_timeout='55s'
+AS $$
+DECLARE anterior public.clientes_marine_marketing_importacoes%ROWTYPE;
+  lote public.clientes_marine_marketing_lotes%ROWTYPE; lista jsonb; resultado jsonb; recebidos integer; lotes integer;
+BEGIN
+  IF NOT pg_try_advisory_xact_lock(81208122026::bigint) THEN
+    RAISE EXCEPTION 'Outra importação de marketing está em andamento. Aguarde.';
+  END IF;
+  SELECT * INTO anterior FROM public.clientes_marine_marketing_importacoes WHERE id=p_importacao;
+  IF FOUND THEN
+    RETURN jsonb_build_object('importados',anterior.quantidade,'repetida',true,'importado_em',anterior.importado_em);
+  END IF;
+  SELECT * INTO lote FROM public.clientes_marine_marketing_lotes WHERE importacao_id=p_importacao AND numero=0;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Importação incompleta.'; END IF;
+  SELECT sum(jsonb_array_length(clientes)),count(*) INTO recebidos,lotes
+    FROM public.clientes_marine_marketing_lotes WHERE importacao_id=p_importacao;
+  IF recebidos<>lote.quantidade OR lotes<>(lote.quantidade+249)/250 THEN RAISE EXCEPTION 'Importação incompleta.'; END IF;
+  SELECT jsonb_agg(e.item ORDER BY l.numero,e.pos) INTO lista
+    FROM public.clientes_marine_marketing_lotes l
+    CROSS JOIN LATERAL jsonb_array_elements(l.clientes) WITH ORDINALITY AS e(item,pos)
+    WHERE l.importacao_id=p_importacao;
+  -- Publicação e limpeza são uma única transação: falhas preservam a lista anterior.
+  resultado:=public.tabela_importar_clientes_marketing(lista,p_importacao,lote.arquivo,lote.sha256);
+  DELETE FROM public.clientes_marine_marketing_lotes WHERE importacao_id=p_importacao;
+  RETURN resultado;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.tabela_preparar_clientes_marketing(jsonb,uuid,text,text,integer,integer) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.tabela_concluir_clientes_marketing(uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.tabela_preparar_clientes_marketing(jsonb,uuid,text,text,integer,integer) TO service_role;
+GRANT EXECUTE ON FUNCTION public.tabela_concluir_clientes_marketing(uuid) TO service_role;
 NOTIFY pgrst,'reload schema';
 COMMIT;

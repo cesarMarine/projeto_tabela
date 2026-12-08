@@ -259,8 +259,10 @@ app.post('/api/clientes-marine/sair',(req,res)=>{
 });
 function erroClientesMarine(e,importacao=false){
   if(['PGRST202','PGRST205','42P01','42883','42703'].includes(e?.code))return 'Execute o SQL clientes-marine.sql atualizado no Supabase para habilitar esta tela.';
+  if(e?.code==='57014'||/statement timeout/i.test(String(e?.message||'')))return 'O Supabase interrompeu a importação por tempo limite (57014). Aplique o ajuste de prazo da função de importação e confirme novamente; a mesma tentativa não duplica os dados.';
   if(e?.code==='P0001'&&/^(Outra importação|A lista contém|A tentativa de importação)/.test(e.message||''))return e.message;
-  return importacao?'Não foi possível confirmar a importação. Você pode confirmar novamente; a mesma tentativa não duplica os dados.':'Não foi possível consultar os clientes agora. Tente novamente.';
+  const codigo=/^[A-Za-z0-9_]{1,30}$/.test(String(e?.code||''))?' Código: '+e.code+'.':'';
+  return (importacao?'Não foi possível confirmar a importação. Você pode confirmar novamente; a mesma tentativa não duplica os dados.':'Não foi possível consultar os clientes agora. Tente novamente.')+codigo;
 }
 function compararMesesClientesMarine(cliente,meses=3){
   if(!cliente.historico_disponivel)return {disponivel:false,status:'sem_historico',percentual:null};
@@ -335,6 +337,16 @@ app.get('/api/clientes-marine/cliente/:cnpj',async(req,res)=>{
     if(!cliente)return res.status(404).json({ok:false,erro:'Cliente não encontrado na lista atual.'});
     res.json({ok:true,cliente,comparacao:compararMesesClientesMarine(cliente,meses)});
   }catch(e){res.status(503).json({ok:false,erro:erroClientesMarine(e)});}
+});
+app.delete('/api/clientes-marine/cliente/:cnpj',async(req,res)=>{
+  const cnpj=String(req.params.cnpj||'');
+  if(!/^\d{14}$/.test(cnpj)||req.body?.confirmar_exclusao!==true)return res.status(400).json({ok:false,erro:'Confirme a exclusão do cliente selecionado.'});
+  try{
+    const {data,error}=await supabase.from('clientes_marine_marketing').delete().eq('cnpj',cnpj).select('cnpj').maybeSingle();
+    if(error)throw error;
+    cacheConsultas.invalidarPrefixo('marketing:clientes:');
+    res.json({ok:true,excluido:Boolean(data)});
+  }catch(e){res.status(503).json({ok:false,erro:e?.code==='42501'?'Habilite a exclusão executando o GRANT DELETE da tabela clientes_marine_marketing no Supabase.':erroClientesMarine(e)});}
 });
 const marketingUpload=multer({storage:multer.memoryStorage(),limits:{fileSize:12*1024*1024,files:1,fields:2}});
 function receberExcelClientesMarine(req,res,next){
@@ -434,12 +446,26 @@ app.post('/api/clientes-marine/importacao/confirmar',async(req,res)=>{
   if(previa.ocupada)return res.status(409).json({ok:false,erro:'A importação está em andamento. Aguarde.'});
   previa.ocupada=true;
   try{
-    const {data,error}=await supabase.rpc('tabela_importar_clientes_marketing',{p_clientes:previa.linhas,p_importacao:previa.importacao,p_arquivo:previa.arquivo,p_sha256:previa.sha256});
+    const enviados=previa.enviados||0,total=previa.linhas.length;
+    const preparando=enviados<total;
+    const {data,error}=await supabase.rpc(preparando?'tabela_preparar_clientes_marketing':'tabela_concluir_clientes_marketing',preparando?{
+      p_clientes:previa.linhas.slice(enviados,enviados+250),p_importacao:previa.importacao,p_arquivo:previa.arquivo,p_sha256:previa.sha256,p_numero:enviados/250,p_quantidade:total
+    }:{p_importacao:previa.importacao});
     if(error)throw error;
+    if(preparando&&!data?.finalizada){
+      const recebidos=Math.min(enviados+250,total);
+      if(Number(data?.recebidos)!==recebidos)throw Error('Lote não confirmado.');
+      previa.enviados=recebidos;previa.ate=Date.now()+600000;
+      return res.json({ok:true,em_andamento:true,recebidos,total});
+    }
     if(!data||Number(data.importados)!==previa.linhas.length)throw Error('Retorno da importação não confirmado.');
     cacheConsultas.invalidarPrefixo('marketing:clientes:');previa.confirmada=data;previa.linhas=null;
     res.json({ok:true,...data});
-  }catch(e){res.status(503).json({ok:false,erro:erroClientesMarine(e,true)});}
+  }catch(e){
+    const codigo=/^[A-Za-z0-9_]{1,30}$/.test(String(e?.code||''))?String(e.code):'SEM_CODIGO';
+    console.error('[CLIENTES_MARINE_IMPORTACAO]',JSON.stringify({codigo,quantidade:previa.linhas?.length||0,timeout:codigo==='57014'||/statement timeout/i.test(String(e?.message||''))}));
+    res.status(503).json({ok:false,erro:erroClientesMarine(e,true)});
+  }
   finally{previa.ocupada=false;}
 });
 
