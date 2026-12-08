@@ -283,6 +283,43 @@ function compararMesesClientesMarine(cliente,meses=3){
   const status=b.total===0?(a.total>0?'retomada':'sem_movimento'):a.total>b.total?'crescimento':a.total<b.total?'queda':'estavel';
   return {disponivel:true,status,meses,percentual:variacao(a.total,b.total),percentual_pedidos:variacao(a.pedidos,b.pedidos),percentual_ticket:a.ticket_medio!==null&&b.ticket_medio!==null?variacao(a.ticket_medio,b.ticket_medio):null,atual:a,anterior:b};
 }
+function perfilClientesMarine(cliente){
+  // Classificação de apoio ao marketing, sempre ancorada na data do Excel.
+  const referencia=cliente.historico_fim,mesBase=String(referencia||'').slice(0,7);
+  const meses=(cliente.historico_mensal||[]).filter(m=>m.pedidos>0&&m.total>0&&m.mes>=String(cliente.historico_inicio||'').slice(0,7)&&m.mes<=mesBase).sort((a,b)=>a.mes.localeCompare(b.mes));
+  const pedidos=meses.reduce((n,m)=>n+Number(m.pedidos),0),intervalo=Number(cliente.frequencia_meses);
+  const resultado={perfil:'sem_padrao',perfil_nome:'Sem padrão definido',situacao:'sem_padrao',situacao_nome:'Recompra sem prazo definido',referencia,pedidos,meses_com_compra:meses.length,intervalo_dias:null,dias_sem_compra:null,limite_dias:null,motivo:'São necessárias pelo menos 3 compras distribuídas em 3 meses e uma frequência válida para sugerir um padrão.'};
+  if(!cliente.ultima_compra&&cliente.ticket_medio==null){return {...resultado,perfil:'sem_compras',perfil_nome:'Sem compras identificadas',situacao:'sem_compras',situacao_nome:'Sem compra identificada',motivo:'Nenhuma compra identificada na base disponível. Isso não comprova que o cliente nunca comprou.'};}
+  if(!cliente.historico_disponivel)return {...resultado,motivo:'Importe um Excel com histórico mensal para identificar o perfil.'};
+  const dias=Math.floor((Date.parse(referencia+'T00:00:00Z')-Date.parse(String(cliente.ultima_compra).slice(0,10)+'T00:00:00Z'))/86400000);
+  if(!Number.isFinite(dias)||dias<0)return {...resultado,motivo:'A data da última compra precisa ser conferida em relação à data do Excel.'};
+  resultado.dias_sem_compra=dias;
+  const intervalos=meses.slice(1).map((m,i)=>{
+    const indice=v=>Number(v.slice(0,4))*12+Number(v.slice(5,7));return indice(m.mes)-indice(meses[i].mes);
+  });
+  const media=intervalos.reduce((n,v)=>n+v,0)/intervalos.length;
+  const dispersao=media>0?Math.sqrt(intervalos.reduce((n,v)=>n+(v-media)**2,0)/intervalos.length)/media:0;
+  if(pedidos>=3&&meses.length>=3&&cliente.frequencia_meses!==null&&Number.isFinite(intervalo)&&intervalo>0){
+    if(meses.length>=4&&dispersao>0.75){resultado.motivo='Os intervalos entre meses com compra são muito irregulares; não atribuímos um prazo habitual de recompra.';}
+    else{
+      resultado.perfil=intervalo<=1.5?'frequente':intervalo<=3.5?'periodico':'esporadico';
+      resultado.perfil_nome={frequente:'Frequente',periodico:'Periódico',esporadico:'Esporádico'}[resultado.perfil];
+      resultado.intervalo_dias=Math.round(intervalo*30);
+      resultado.limite_dias=Math.ceil(intervalo*30+Math.max(15,intervalo*30*0.3));
+      resultado.situacao=dias>resultado.limite_dias?'atrasado':'habitual';
+      resultado.situacao_nome=resultado.situacao==='atrasado'?'Recompra além do habitual':'Dentro do intervalo habitual';
+      resultado.motivo='Intervalo médio de '+resultado.intervalo_dias+' dias. O aviso considera tolerância de 30% desse intervalo, com mínimo de 15 dias.';
+    }
+  }
+  if(meses.length>=2&&String(cliente.ultima_compra).slice(0,7)===mesBase){
+    const salto=intervalos.at(-1);
+    if(salto>=3&&(!(intervalo>0)||salto>intervalo*1.5)){
+      resultado.situacao='retorno';resultado.situacao_nome='Voltou a comprar neste mês';
+      resultado.motivo+=' Houve compra no mês da base após '+salto+' meses entre os dois últimos meses com compra. Essa leitura mensal é aproximada e não altera a comparação de meses completos.';
+    }
+  }
+  return resultado;
+}
 function filtrosClientesMarine(query,agora=new Date()){
   const pagina=Number(query.pagina||1);
   if(!Number.isSafeInteger(pagina)||pagina<1||pagina>10000)throw Error('Página inválida.');
@@ -303,7 +340,7 @@ app.get('/api/clientes-marine/dados',async(req,res)=>{
   const {pagina,busca,periodo,email,frequencia,ordem,minimo,maximo,hoje,movimento,evolucao}=filtros;
   try{
     const resultado=await cacheConsultas.obter('marketing:clientes:'+JSON.stringify(filtros),300000,async()=>{
-      let consulta=supabase.from('clientes_marine_marketing').select('cnpj,nome,email,frequencia_meses,ticket_medio,ultima_compra,importado_em,historico_disponivel,historico_fim,evolucao_status,evolucao_percentual',{count:'exact'}).eq('ativo',true);
+      let consulta=supabase.from('clientes_marine_marketing').select('cnpj,nome,email,frequencia_meses,ticket_medio,ultima_compra,importado_em,historico_disponivel,historico_inicio,historico_fim,historico_mensal,evolucao_status,evolucao_percentual',{count:'exact'}).eq('ativo',true);
       if(busca)consulta=consulta.or(`nome.ilike.%${busca}%,email.ilike.%${busca}%`);
       if(periodo!=='todos'){
         const limite=new Date(hoje+'T00:00:00Z');limite.setUTCDate(limite.getUTCDate()-Number(periodo==='mais365'?365:periodo));
@@ -322,7 +359,7 @@ app.get('/api/clientes-marine/dados',async(req,res)=>{
       else if(ordem==='frequencia')consulta=consulta.order('frequencia_meses',{ascending:true,nullsFirst:false});
       const {data,error,count}=await consulta.order('nome').order('cnpj').range((pagina-1)*100,pagina*100-1);
       if(error)throw error;
-      return {clientes:data||[],total:count||0,pagina,por_pagina:100,atualizado_em:data?.[0]?.importado_em||null,data_referencia:hoje};
+      return {clientes:(data||[]).map(c=>{const perfil=perfilClientesMarine(c);const {historico_mensal,...resumo}=c;return {...resumo,perfil_compra:perfil};}),total:count||0,pagina,por_pagina:100,atualizado_em:data?.[0]?.importado_em||null,data_referencia:hoje};
     });
     res.json({ok:true,...resultado});
   }catch(e){res.status(503).json({ok:false,erro:erroClientesMarine(e)});}
@@ -335,7 +372,7 @@ app.get('/api/clientes-marine/cliente/:cnpj',async(req,res)=>{
       const {data,error}=await supabase.from('clientes_marine_marketing').select('nome,email,frequencia_meses,ticket_medio,ultima_compra,historico_disponivel,historico_inicio,historico_fim,historico_mensal').eq('cnpj',cnpj).eq('ativo',true).maybeSingle();if(error)throw error;return data;
     });
     if(!cliente)return res.status(404).json({ok:false,erro:'Cliente não encontrado na lista atual.'});
-    res.json({ok:true,cliente,comparacao:compararMesesClientesMarine(cliente,meses)});
+    res.json({ok:true,cliente,perfil_compra:perfilClientesMarine(cliente),comparacao:compararMesesClientesMarine(cliente,meses)});
   }catch(e){res.status(503).json({ok:false,erro:erroClientesMarine(e)});}
 });
 app.delete('/api/clientes-marine/cliente/:cnpj',async(req,res)=>{
