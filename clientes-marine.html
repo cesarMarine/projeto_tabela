@@ -37,22 +37,22 @@
           <div class="arquivo-linha"><input id="arquivo" type="file" accept=".xlsx" aria-label="Excel dos clientes"><button id="conferir" type="button">Conferir arquivo</button></div>
           <div id="mensagem-importacao" class="mensagem" role="status" hidden></div>
           <div id="resumo-importacao"></div>
-          <div id="previa-importacao" class="previa" hidden><table><thead><tr><th>NOME DO CLIENTE</th><th>EMAIL DO CLIENTE</th><th>FREQUÊNCIA<br>EM MESES</th><th>TICKET MÉDIO</th><th>ÚLTIMA COMPRA</th></tr></thead><tbody id="linhas-previa"></tbody></table></div>
+          <div id="previa-importacao" class="previa" hidden><table><thead><tr><th>NOME DO CLIENTE</th><th>EMAIL DO CLIENTE</th><th>FREQUÊNCIA<br>EM MESES</th><th>ÚLTIMA COMPRA</th></tr></thead><tbody id="linhas-previa"></tbody></table></div>
           <button id="confirmar" class="verde" type="button" hidden>Confirmar importação</button>
         </div>
       </details>
-      <div class="cabecalho-lista"><div><span class="rotulo">RELACIONAMENTO · MARKETING</span><h1>Clientes Marine</h1><p class="descricao">Com ou sem compras. Clique no cliente para acompanhar a evolução nas duas empresas.</p></div><div id="total" class="total">Sua base de clientes</div></div>
+      <div class="cabecalho-lista"><div><span class="rotulo">RELACIONAMENTO · MARKETING</span><h1>Clientes Marine</h1><p class="descricao">Com ou sem compras. Clientes vinculados exibem o resultado consolidado do grupo, somando as duas empresas de origem.</p></div><div id="total" class="total">Sua base de clientes</div></div>
       <form id="busca-form" class="painel-filtros">
         <div class="filtros-principais">
-          <label>BUSCAR CLIENTE<input id="busca" type="search" placeholder="Nome ou e-mail do cliente" maxlength="100"></label>
+          <label>BUSCAR CLIENTE<input id="busca" type="search" placeholder="Nome, e-mail ou código do cliente" maxlength="100"></label>
           <label>ÚLTIMA COMPRA<select id="periodo"><option value="todos">Todos os períodos</option value="30">Até 30 dias</option><option value="90">Até 90 dias</option><option value="180">Até 180 dias</option><option value="365">Até 365 dias</option><option value="mais365">Mais de 365 dias</option></select></label>
           <label>E-MAIL<select id="email"><option value="todos">Todos os clientes</option><option value="com">Com e-mail</option><option value="sem">Sem e-mail</option></select></label>
-          <label>ORDENAR POR<select id="ordem"><option value="recentes">Compras mais recentes</option><option value="nome">Nome de A a Z</option><option value="maior_ticket">Maior ticket médio</option><option value="menor_ticket">Menor ticket médio</option><option value="frequencia">Menor intervalo de compra</option></select></label>
+          <label>ORDENAR POR<select id="ordem"><option value="recentes">Compras mais recentes</option><option value="nome">Nome de A a Z</option><option value="frequencia">Menor intervalo de compra</option></select></label>
           <button type="submit">Aplicar filtros</button>
         </div>
-        <details class="mais-filtros"><summary>Faixa de ticket e frequência de compra</summary><div class="filtros-extras">
-          <label>TICKET MÍNIMO · R$<input id="ticket-min" type="number" min="0" max="1000000000000" step="0.01" placeholder="Sem mínimo"></label>
-          <label>TICKET MÁXIMO · R$<input id="ticket-max" type="number" min="0" max="1000000000000" step="0.01" placeholder="Sem máximo"></label>
+        <details class="mais-filtros"><summary>Mais filtros de compra</summary><div class="filtros-extras">
+          <label hidden style="display:none"><input id="ticket-min" type="number" min="0" max="1000000000000" step="0.01" placeholder="Sem mínimo"></label>
+          <label hidden style="display:none"><input id="ticket-max" type="number" min="0" max="1000000000000" step="0.01" placeholder="Sem máximo"></label>
           <label>INTERVALO MÉDIO ENTRE COMPRAS<select id="frequencia"><option value="todas">Todas as frequências</option><option value="1">Até 1 mês</option><option value="3">Até 3 meses</option><option value="6">Até 6 meses</option><option value="mais6">Mais de 6 meses</option><option value="sem_media">Sem média definida</option></select></label>
           <label>COMPRAS NOS ÚLTIMOS 24 MESES<select id="movimento"><option value="todos">Todos os clientes</option><option value="com">Com compras no período</option><option value="sem">Sem compras no período</option><option value="nunca">Sem compras na base disponível</option></select></label>
           <label>EVOLUÇÃO · ÚLTIMOS 3 MESES FECHADOS<select id="evolucao"><option value="todas">Todas as situações</option><option value="crescimento">Crescimento no total comprado</option><option value="queda">Queda no total comprado</option><option value="estavel">Total comprado estável</option><option value="retomada">Comprou só no período atual</option><option value="sem_movimento">Sem compras nos dois períodos</option><option value="sem_historico">Sem histórico mensal importado</option></select></label>
@@ -74,12 +74,12 @@
   </section>
   <dialog id="evolucao-modal" class="dialogo-evolucao" aria-labelledby="nome-evolucao">
     <div class="topo-evolucao"><div><span class="rotulo">EVOLUÇÃO DO CLIENTE</span><h2 id="nome-evolucao">Carregando...</h2><p id="email-evolucao"></p></div><button id="fechar-evolucao" type="button" aria-label="Fechar">×</button></div>
-    <div class="conteudo-evolucao"><div class="controles-evolucao"><label for="meses-evolucao">Comparar períodos completos</label><select id="meses-evolucao"><option value="1">Último mês × mês anterior</option><option value="3" selected>Últimos 3 meses × 3 anteriores</option><option value="6">Últimos 6 meses × 6 anteriores</option></select></div>
+    <div class="conteudo-evolucao"><section id="grupo-detalhe" hidden style="background:#eef5fc;border:1px solid #c9ddec;border-radius:9px;padding:14px;margin-bottom:16px"><strong>Cliente com outros CNPJs vinculados</strong><p id="grupo-explicacao" style="margin:8px 0"></p><label>Visualização<select id="visao-evolucao"><option value="grupo">Resultado consolidado do grupo</option><option value="individual">Somente esta empresa</option></select></label><ul id="grupo-membros" style="margin:12px 0 0;padding-left:20px;line-height:1.7"></ul></section><div class="controles-evolucao"><label for="meses-evolucao">Comparar períodos completos</label><select id="meses-evolucao"><option value="1">Último mês × mês anterior</option><option value="3" selected>Últimos 3 meses × 3 anteriores</option><option value="6">Últimos 6 meses × 6 anteriores</option></select></div>
       <section id="perfil-detalhe" class="perfil-detalhe" aria-label="Perfil de compra e acompanhamento de recompra" hidden></section>
       <div id="mensagem-evolucao" class="mensagem" role="status"></div>
       <div id="comparativo-evolucao" class="comparativo-grade" hidden><table><thead><tr><th>INDICADOR</th><th>ANTERIOR<small id="periodo-anterior"></small></th><th>ATUAL<small id="periodo-atual"></small></th><th>VARIAÇÃO</th></tr></thead><tbody id="linhas-comparativo"></tbody></table></div>
       <p id="nota-evolucao" class="observacao-evolucao"></p>
-      <section id="historico-evolucao" hidden><h3 class="mensal-titulo">Compras mês a mês</h3><p class="observacao-evolucao">Totais das duas empresas. O mês parcial é exibido, mas não entra no alerta de comparação entre meses completos.</p><div class="comparativo-grade"><table><thead><tr><th>MÊS</th><th>PEDIDOS</th><th>TOTAL COMPRADO</th><th>TICKET MÉDIO</th><th>VOLUME EM VALOR</th></tr></thead><tbody id="linhas-mensais"></tbody></table></div></section>
+      <section id="historico-evolucao" hidden><h3 class="mensal-titulo">Compras mês a mês</h3><p class="observacao-evolucao">Totais das duas empresas. O mês parcial é exibido, mas não entra no alerta de comparação entre meses completos.</p><div class="comparativo-grade"><table><thead><tr><th>MÊS</th><th>PEDIDOS</th><th>TOTAL COMPRADO</th><th>VOLUME EM VALOR</th></tr></thead><tbody id="linhas-mensais"></tbody></table></div></section>
       <div class="exclusao-cliente"><p>A exclusão remove este cliente e seu histórico somente da lista de marketing. O cadastro original e os pedidos ficam preservados. Uma importação futura poderá incluí-lo novamente.</p><button id="excluir-cliente" type="button" class="botao-excluir-cliente" disabled>Excluir cliente do marketing</button></div>
     </div>
   </dialog>
@@ -117,11 +117,12 @@
         const nome=document.createElement('td');nome.className='nome-cliente';
         if(c.cnpj){const abrir=document.createElement('button');abrir.type='button';abrir.className='nome-abrir';abrir.dataset.evolucaoCliente=c.cnpj;abrir.textContent=c.nome;abrir.title='Ver compras mês a mês e evolução';nome.append(abrir);}else nome.textContent=c.nome;tr.append(nome);
         if(c.perfil_compra)nome.append(marcasPerfil(c.perfil_compra));
+        if(c.grupo_clientes?.length>1){const aviso=document.createElement('button');aviso.type='button';aviso.dataset.evolucaoCliente=c.cnpj;aviso.textContent='Grupo · '+c.grupo_clientes.length+' empresas · resultado consolidado';aviso.style.cssText='display:block;margin-top:8px;background:#e8f1fb;color:#075296;border:1px solid #bdd3e8;padding:5px 8px;border-radius:5px;font-size:11px';nome.append(aviso);}
+        if(c.codigos_cliente?.length){const codigo=document.createElement('small');codigo.className='dias-compra';codigo.textContent='Código: '+c.codigos_cliente.join(', ');nome.append(codigo);}
         const email=document.createElement('td');
         if(c.email){const a=document.createElement('a');a.className='email-cliente';a.href='mailto:'+encodeURIComponent(c.email);a.textContent=c.email;email.append(a);}
         else{const badge=document.createElement('span');badge.className='sem-email';badge.textContent='Sem e-mail';email.append(badge);}tr.append(email);
         const frequencia=document.createElement('td'),badge=document.createElement('span');badge.className='frequencia-cliente';badge.textContent=c.frequencia_meses===null?'Sem média definida':numero.format(Number(c.frequencia_meses))+' meses';frequencia.append(badge);tr.append(frequencia);
-        if(previa){const ticket=document.createElement('td');ticket.className='ticket-cliente';ticket.textContent=c.ticket_medio===null?'—':moeda.format(Number(c.ticket_medio));tr.append(ticket);}
         const ultima=document.createElement('td');ultima.textContent=c.ultima_compra?data(c.ultima_compra):'Sem compra identificada';
         const grupo=grupoClienteMarine(c,dataReferencia||new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'}));
         if(grupo.dias!==null&&grupo.dias>=0){const detalhe=document.createElement('small');detalhe.className='dias-compra';detalhe.textContent=grupo.dias===0?'Hoje':grupo.dias===1?'Há 1 dia':'Há '+grupo.dias+' dias';ultima.append(detalhe);}tr.append(ultima);
@@ -245,8 +246,13 @@
       async function carregarEvolucao(){
         if(!clienteEvolucao||excluindoCliente)return;const seq=++sequenciaEvolucao;$('excluir-cliente').disabled=true;mensagem('mensagem-evolucao','Carregando a evolução...');$('perfil-detalhe').hidden=true;$('comparativo-evolucao').hidden=true;$('historico-evolucao').hidden=true;$('nota-evolucao').textContent='';
         try{
-          const d=await api('/cliente/'+encodeURIComponent(clienteEvolucao)+'?meses='+$('meses-evolucao').value);if(seq!==sequenciaEvolucao)return;
+          const d=await api('/cliente/'+encodeURIComponent(clienteEvolucao)+'?meses='+$('meses-evolucao').value+'&visao='+$('visao-evolucao').value);if(seq!==sequenciaEvolucao)return;
           const c=d.cliente,r=d.comparacao;$('nome-evolucao').textContent=c.nome;$('email-evolucao').textContent=c.email||'Sem e-mail';$('excluir-cliente').disabled=false;
+          $('grupo-detalhe').hidden=!(c.grupo_clientes?.length>1);$('grupo-membros').replaceChildren();
+          if(c.grupo_clientes?.length>1){
+            $('grupo-explicacao').textContent=(d.visualizacao==='grupo'?'Exibindo o resultado de '+c.grupo_clientes.length+' empresas do grupo.':'Exibindo somente as compras desta empresa.')+' Vínculo importado do cadastro do ERP. Compras somadas uma vez por pedido, considerando Marine Sports e Marine Fishing. Não some as linhas do grupo novamente.';
+            for(const membro of c.grupo_clientes){const li=document.createElement('li');li.textContent=membro.codigos.join(', ')+' — '+membro.nome+' · CNPJ '+membro.cnpj;$('grupo-membros').append(li);}
+          }
           const p=d.perfil_compra;
           if(p){
             const painel=$('perfil-detalhe');painel.replaceChildren(marcasPerfil(p));
@@ -261,17 +267,17 @@
           if(r.disponivel){
             $('periodo-anterior').textContent=data(r.anterior.inicio)+' a '+data(r.anterior.fim);$('periodo-atual').textContent=data(r.atual.inicio)+' a '+data(r.atual.fim);$('linhas-comparativo').replaceChildren();
             const moedaOuVazio=v=>v===null?'—':moeda.format(v);
-            for(const [nome,antigo,atual,delta] of [['Total comprado',moeda.format(r.anterior.total),moeda.format(r.atual.total),r.percentual],['Quantidade de pedidos',r.anterior.pedidos,r.atual.pedidos,r.percentual_pedidos],['Ticket médio por pedido',moedaOuVazio(r.anterior.ticket_medio),moedaOuVazio(r.atual.ticket_medio),r.percentual_ticket]]){
+            for(const [nome,antigo,atual,delta] of [['Total comprado',moeda.format(r.anterior.total),moeda.format(r.atual.total),r.percentual],['Quantidade de pedidos',r.anterior.pedidos,r.atual.pedidos,r.percentual_pedidos]]){
               const tr=document.createElement('tr');for(const v of [nome,antigo,atual,variacao(delta)]){const td=document.createElement('td');td.textContent=v;tr.append(td);}if(delta!==null)tr.lastChild.className=delta<0?'variacao-negativa':delta>0?'variacao-positiva':'';$('linhas-comparativo').append(tr);
             }
             $('comparativo-evolucao').hidden=false;
           }
-          $('nota-evolucao').textContent='Dados da planilha até '+data(c.historico_fim)+'. Comparação por meses completos, somando as duas empresas. Sem valor no período anterior, não calculamos porcentagem. O ticket pode cair mesmo quando o total comprado permanece igual.';
+          $('nota-evolucao').textContent='Dados da planilha até '+data(c.historico_fim)+'. Comparação por meses completos, somando as duas empresas. Sem valor no período anterior, não calculamos porcentagem.';
           const meses=linhasMensais(c),maior=Math.max(1,...meses.map(m=>m.total));$('linhas-mensais').replaceChildren();
           for(const m of meses){
             const tr=document.createElement('tr'),td=document.createElement('td');td.textContent=m.mes.slice(5)+'/'+m.mes.slice(0,4);
             if(m.parcial){const badge=document.createElement('small');badge.className='parcial-mes';badge.textContent='Mês parcial';td.append(badge);}tr.append(td);
-            for(const v of [m.pedidos,moeda.format(m.total),m.pedidos?moeda.format(m.total/m.pedidos):'—']){const cell=document.createElement('td');cell.textContent=v;tr.append(cell);}
+            for(const v of [m.pedidos,moeda.format(m.total)]){const cell=document.createElement('td');cell.textContent=v;tr.append(cell);}
             const cell=document.createElement('td'),barra=document.createElement('span'),parte=document.createElement('span');barra.className='barra-mensal';parte.style.width=Math.max(0,m.total/maior*100)+'%';barra.append(parte);cell.append(barra);tr.append(cell);$('linhas-mensais').append(tr);
           }
           $('historico-evolucao').hidden=false;
@@ -291,7 +297,8 @@
       $('senha-detalhes-cancelar').addEventListener('click',()=>$('senha-detalhes-dialogo').close('cancelar'));
       $('senha-detalhes-dialogo').addEventListener('close',()=>{$('senha-detalhes-input').value='';if($('senha-detalhes-dialogo').returnValue!=='ok'&&$('evolucao-modal').open)$('evolucao-modal').close();});
       document.addEventListener('click',e=>{const botao=e.target.closest('[data-evolucao-cliente]');if(!botao)return;clienteEvolucao=botao.dataset.evolucaoCliente;$('nome-evolucao').textContent='Carregando...';$('email-evolucao').textContent='';$('meses-evolucao').value='3';$('evolucao-modal').showModal();carregarEvolucao();});
-      $('meses-evolucao').addEventListener('change',()=>carregarEvolucao());$('fechar-evolucao').addEventListener('click',()=>$('evolucao-modal').close());$('evolucao-modal').addEventListener('close',()=>{sequenciaEvolucao++;clienteEvolucao=null;});
+      $('visao-evolucao').addEventListener('change',()=>carregarEvolucao());
+      $('meses-evolucao').addEventListener('change',()=>carregarEvolucao());$('fechar-evolucao').addEventListener('click',()=>$('evolucao-modal').close());$('evolucao-modal').addEventListener('close',()=>{sequenciaEvolucao++;clienteEvolucao=null;$('visao-evolucao').value='grupo';});
       $('evolucao-modal').addEventListener('cancel',e=>{if(excluindoCliente)e.preventDefault();});
       $('excluir-cliente').addEventListener('click',async()=>{
         if(excluindoCliente||!clienteEvolucao||$('excluir-cliente').disabled)return;
