@@ -379,7 +379,7 @@ async function listarClientesMarine(filtros,tamanho=100){
       else if(ordem==='frequencia')consulta=consulta.order('frequencia_meses',{ascending:true,nullsFirst:false});
       const {data,error,count}=await consulta.order('nome').order('cnpj').range((pagina-1)*tamanho,pagina*tamanho-1);
       if(error)throw error;
-      return {clientes:(data||[]).map(c=>{const perfil=perfilClientesMarine(c);const {historico_mensal,...resumo}=c;return {...resumo,perfil_compra:perfil};}),total:count||0,pagina,por_pagina:tamanho,atualizado_em:data?.[0]?.importado_em||null,data_referencia:hoje};
+      return {clientes:(data||[]).map(c=>{const perfil=perfilClientesMarine(c);const {historico_mensal,ticket_medio,faturamento_periodo,...resumo}=c;return {...resumo,perfil_compra:perfil};}),total:count||0,pagina,por_pagina:tamanho,atualizado_em:data?.[0]?.importado_em||null,data_referencia:hoje};
     });
 }
 app.get('/api/clientes-marine/dados',async(req,res)=>{
@@ -407,11 +407,11 @@ app.get('/api/clientes-marine/excel',async(req,res)=>{
     const titulos=['NOME DO CLIENTE','EMAIL DO CLIENTE','FREQUÊNCIA MÉDIA DE COMPRAS EM MESES','DATA DA ÚLTIMA COMPRA','EVOLUÇÃO DO TOTAL COMPRADO','VARIAÇÃO DO TOTAL (%)','PERFIL DE COMPRA','SITUAÇÃO DE RECOMPRA','BASE DA ANÁLISE'];
     const estados={crescimento:'Crescimento',queda:'Queda',estavel:'Estável',retomada:'Comprou neste período',sem_movimento:'Sem compras nos períodos',sem_base:'Base insuficiente',sem_historico:'Importar histórico'};
     const serial=v=>v?Math.round((Date.parse(String(v).slice(0,10)+'T00:00:00Z')-Date.UTC(1899,11,30))/86400000):null;
-    titulos.push('CODIGOS DO CLIENTE','ABRANGENCIA DO RESULTADO','CLASSE ABC','FATURAMENTO DO PERIODO','VENDEDOR RESPONSAVEL');
-    const ws=XLSX.utils.aoa_to_sheet([titulos,...clientes.map(c=>[c.nome,c.email,c.frequencia_meses,serial(c.ultima_compra),estados[c.evolucao_status]||estados.sem_historico,c.evolucao_percentual??null,c.perfil_compra.perfil_nome,c.perfil_compra.situacao_nome,serial(c.historico_fim),(c.codigos_cliente||[]).join(', '),c.grupo_clientes?.length>1?'Grupo de '+c.grupo_clientes.length+' empresas: '+c.grupo_clientes.flatMap(m=>m.codigos).join(', '):'Individual',c.classe_abc||'SEM_BASE',c.faturamento_periodo??null,c.vendedores_texto||''])]);
+    titulos.push('CODIGOS DO CLIENTE','ABRANGENCIA DO RESULTADO','CLASSE ABC','VENDEDOR RESPONSAVEL');
+    const ws=XLSX.utils.aoa_to_sheet([titulos,...clientes.map(c=>[c.nome,c.email,c.frequencia_meses,serial(c.ultima_compra),estados[c.evolucao_status]||estados.sem_historico,c.evolucao_percentual??null,c.perfil_compra.perfil_nome,c.perfil_compra.situacao_nome,serial(c.historico_fim),(c.codigos_cliente||[]).join(', '),c.grupo_clientes?.length>1?'Grupo de '+c.grupo_clientes.length+' empresas: '+c.grupo_clientes.flatMap(m=>m.codigos).join(', '):'Individual',c.classe_abc||'SEM_BASE',c.vendedores_texto||''])]);
     ws['!cols']=[{wch:52},{wch:40},{wch:22},{wch:20},{wch:28},{wch:22},{wch:24},{wch:33},{wch:20}];
-    if(clientes.length)ws['!autofilter']={ref:`A1:N${clientes.length+1}`};
-    for(let i=2;i<=clientes.length+1;i++)for(const col of ['C','D','F','I','M'])if(ws[col+i]?.t==='n')ws[col+i].z=['D','I'].includes(col)?'dd/mm/yyyy':col==='M'?'"R$" #,##0.00':'0.00';
+    if(clientes.length)ws['!autofilter']={ref:`A1:M${clientes.length+1}`};
+    for(let i=2;i<=clientes.length+1;i++)for(const col of ['C','D','F','I'])if(ws[col+i]?.t==='n')ws[col+i].z=['D','I'].includes(col)?'dd/mm/yyyy':'0.00';
     const rotulos={abc:'Classe ABC',vendedor:'Vendedor responsavel',busca:'Busca por nome ou e-mail',periodo:'Última compra (dias; todos = sem limite)',email:'Filtro de e-mail',frequencia:'Intervalo médio em meses',ordem:'Ordenação',minimo:'Ticket mínimo',maximo:'Ticket máximo',movimento:'Compras em 24 meses',evolucao:'Evolução',hoje:'Data de referência dos filtros'};
     const notas=[['INFORMAÇÃO','VALOR'],['Quantidade de clientes',clientes.length],['ABC','Faturamento do periodo do Excel; A primeiros 80%, B proximos 15%, C finais 5%. Grupo conta uma vez. Filtros nao reclassificam. Nao some valores repetidos do mesmo grupo.'],['Abrangência','Todos os clientes dos filtros aplicados, em todas as páginas.'],['Empresas','Marine Sports e Marine Fishing, conforme o Excel importado.'],['Evolução','Últimos 3 meses completos contra os 3 anteriores; mês atual excluído.'],['Perfil e recompra','Sugestões baseadas no histórico até a data final do Excel; não são acompanhamento em tempo real.'],['Limitação','Sem compras identificadas significa ausência na base disponível, não prova de que nunca comprou.'],...Object.entries(rotulos).map(([k,v])=>[v,filtros[k]??'Sem limite'])];
     const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Clientes');const info=XLSX.utils.aoa_to_sheet(notas);info['!cols']=[{wch:45},{wch:110}];XLSX.utils.book_append_sheet(wb,info,'Filtros e leitura');

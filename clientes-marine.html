@@ -13,6 +13,7 @@
     .perfil-marcas{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}.perfil-marca{font-size:10px;line-height:1.4;font-weight:700;background:#eaf1f8;color:#345d7d;border:1px solid #d5e2ee;border-radius:5px;padding:4px 7px}.situacao-atrasado{background:#fff0e8;color:#9a4020;border-color:#f0cfbb}.situacao-habitual{background:#edf7f0;color:#23724a;border-color:#cce5d5}.situacao-retorno{background:#e7f2ff;color:#145e9d;border-color:#c7ddf4}.guia-perfis{margin:0 0 12px;background:#fff;border:1px solid #d7e3ee;border-radius:8px}.guia-perfis summary{font-size:12px}.guia-perfis-conteudo{padding:0 16px 14px;color:#526e84;font-size:12px;line-height:1.65}.guia-perfis-conteudo p{margin:8px 0}.perfil-detalhe{border:1px solid #cbdfee;background:#f1f7fc;border-radius:8px;padding:13px 15px;margin-bottom:16px;font-size:12px;line-height:1.65}.perfil-detalhe p{margin:5px 0}.perfil-detalhe .perfil-marcas{margin:0 0 8px}.perfil-alerta{font-size:11px;color:#755425;margin:6px 0 0}
     #exportar-excel{background:#08794a;color:white;padding:8px 13px;margin-left:0}.senha-detalhes{border:0;border-radius:12px;width:390px;max-width:94vw;padding:25px;color:#19344c;box-shadow:0 20px 70px #143a5b55}.senha-detalhes::backdrop{background:#102d4d99}.senha-detalhes h2{font-size:20px;margin:0 0 10px}.senha-detalhes p{font-size:13px;line-height:1.6;color:#62778b}.senha-detalhes label{display:block;font-size:12px;font-weight:700;margin:16px 0 7px}.senha-detalhes input{width:100%}.senha-detalhes-acoes{display:flex;justify-content:flex-end;gap:8px;margin-top:17px}
     .grade table{min-width:1320px}.grade td:first-child{width:24%}.grade td:nth-child(2){width:20%}.vendedor-cliente{min-width:165px;font-size:12px;line-height:1.6;color:#35546f}.abc-cliente{min-width:145px;text-align:center}.classe-abc{display:inline-block;padding:5px 10px;border-radius:5px;font-size:11px;font-weight:700;background:#edf1f5;color:#536777}.classe-A{background:#dceee4;color:#145b36}.classe-B{background:#e3edfc;color:#175299}.classe-C{background:#fff0d6;color:#865200}.faturamento-abc{display:block;margin-top:8px;font-size:14px;color:#163f60}.filtros-extras{max-width:100%}
+    .legenda-abc{background:#fff;border:1px solid #d7e3ee;border-radius:9px;padding:12px 14px;margin:0 0 12px}.legenda-abc h2{font-size:13px;margin:0 0 10px;color:#183e5c}.legenda-abc-itens{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.legenda-abc-item{display:flex;gap:9px;align-items:flex-start;font-size:12px;color:#47647c;line-height:1.5}.legenda-abc-item .classe-abc{white-space:nowrap}.legenda-abc p{font-size:11px;color:#607b91;margin:9px 0 0;line-height:1.5}.abc-cliente{min-width:100px}@media(max-width:720px){.legenda-abc-itens{grid-template-columns:1fr;gap:8px}}
   </style>
 </head>
 <body>
@@ -38,7 +39,7 @@
           <div class="arquivo-linha"><input id="arquivo" type="file" accept=".xlsx" aria-label="Excel dos clientes"><button id="conferir" type="button">Conferir arquivo</button></div>
           <div id="mensagem-importacao" class="mensagem" role="status" hidden></div>
           <div id="resumo-importacao"></div>
-          <div id="previa-importacao" class="previa" hidden><table><thead><tr><th>NOME DO CLIENTE</th><th>EMAIL DO CLIENTE</th><th>VENDEDOR RESPONSÁVEL</th><th>ABC / FATURAMENTO</th><th>FREQUÊNCIA<br>EM MESES</th><th>ÚLTIMA COMPRA</th></tr></thead><tbody id="linhas-previa"></tbody></table></div>
+          <div id="previa-importacao" class="previa" hidden><table><thead><tr><th>NOME DO CLIENTE</th><th>EMAIL DO CLIENTE</th><th>VENDEDOR RESPONSÁVEL</th><th>CLASSE ABC</th><th>FREQUÊNCIA<br>EM MESES</th><th>ÚLTIMA COMPRA</th></tr></thead><tbody id="linhas-previa"></tbody></table></div>
           <button id="confirmar" class="verde" type="button" hidden>Confirmar importação</button>
         </div>
       </details>
@@ -62,6 +63,15 @@
         </div></details>
         <div class="opcoes-grade"><label title="Disponível na ordem Compras mais recentes"><input id="agrupar" type="checkbox" checked>Separar por período de compra</label><span>Excel inclui todas as páginas do filtro aplicado.</span><button id="exportar-excel" type="button" disabled>Gerar Excel do filtro</button><button id="limpar-filtros" type="button">Limpar filtros</button></div>
       </form>
+      <section class="legenda-abc" aria-labelledby="legenda-abc-titulo">
+        <h2 id="legenda-abc-titulo">Entenda a classificação ABC</h2>
+        <div class="legenda-abc-itens">
+          <div class="legenda-abc-item"><span class="classe-abc classe-A">Classe A</span><span>Maior participação: clientes/grupos que acumulam os primeiros <strong>80% do faturamento</strong>.</span></div>
+          <div class="legenda-abc-item"><span class="classe-abc classe-B">Classe B</span><span>Participação intermediária: os próximos <strong>15% do faturamento</strong>.</span></div>
+          <div class="legenda-abc-item"><span class="classe-abc classe-C">Classe C</span><span>Menor participação: os <strong>5% finais do faturamento</strong>.</span></div>
+        </div>
+        <p>Base: período do Excel, até 24 meses, somando as duas empresas. Grupos contam uma única vez. Os percentuais são de faturamento, não de quantidade de clientes. Filtros não recalculam a classe. <strong>Sem compras:</strong> nenhum faturamento identificado no período.</p>
+      </section>
       <details class="guia-perfis"><summary>Como entender o perfil, a recompra e a evolução?</summary><div class="guia-perfis-conteudo">
         <p><strong>Curva ABC pelo faturamento do período do Excel:</strong> ordenamos os clientes/grupos do maior para o menor faturamento. A reúne os primeiros 80% do faturamento, B os próximos 15% e C os 5% finais. Cada cliente/grupo entra inteiro na faixa em que começa; por isso os percentuais podem ultrapassar o limite. Empates são ordenados pelo identificador do grupo. Não é uma divisão por quantidade de clientes.</p>
         <p><strong>Grupos contam uma vez:</strong> todas as lojas vinculadas recebem a mesma classe e o mesmo faturamento consolidado. A base inclui os CNPJs utilizáveis do CRM, inclusive sem e-mail, somando Marine Sports e Marine Fishing. Filtrar a tela não recalcula a classe. Sem compras no período fica separado; valores do mesmo grupo repetidos em suas lojas não devem ser somados novamente.</p>
@@ -74,7 +84,7 @@
       </div></details>
       <div id="filtros-ativos" class="filtros-ativos"></div>
       <div id="mensagem" class="mensagem" role="status" hidden></div>
-      <section class="grade" aria-label="Clientes"><table><thead><tr><th>NOME DO CLIENTE</th><th>EMAIL DO CLIENTE</th><th>VENDEDOR RESPONSÁVEL</th><th>ABC · FATURAMENTO<br>DO PERÍODO</th><th>FREQUÊNCIA MÉDIA<br>DE COMPRAS EM MESES</th><th>DATA DA<br>ÚLTIMA COMPRA</th><th>EVOLUÇÃO<br>DO TOTAL COMPRADO</th></tr></thead><tbody id="linhas"></tbody></table></section>
+      <section class="grade" aria-label="Clientes"><table><thead><tr><th>NOME DO CLIENTE</th><th>EMAIL DO CLIENTE</th><th>VENDEDOR RESPONSÁVEL</th><th>CLASSE ABC</th><th>FREQUÊNCIA MÉDIA<br>DE COMPRAS EM MESES</th><th>DATA DA<br>ÚLTIMA COMPRA</th><th>EVOLUÇÃO<br>DO TOTAL COMPRADO</th></tr></thead><tbody id="linhas"></tbody></table></section>
       <div class="rodape"><span id="atualizacao">Uma única compra deixa a frequência em branco.</span><div class="paginacao"><button id="anterior" class="secundario" type="button" disabled>Anterior</button><span id="pagina"></span><button id="proxima" class="secundario" type="button" disabled>Próxima</button></div></div>
     </main>
   </section>
@@ -131,7 +141,7 @@
         else{const badge=document.createElement('span');badge.className='sem-email';badge.textContent='Sem e-mail';email.append(badge);}tr.append(email);
         const responsavel=document.createElement('td');responsavel.className='vendedor-cliente';responsavel.textContent=textoVendedores(c.vendedores_responsaveis);tr.append(responsavel);
         const abc=document.createElement('td'),classe=document.createElement('span');abc.className='abc-cliente';classe.className='classe-abc classe-'+(c.classe_abc||'SEM_BASE');classe.textContent=['A','B','C'].includes(c.classe_abc)?'Classe '+c.classe_abc:c.classe_abc==='SEM_COMPRAS'?'Sem compras':'Atualizar Excel';abc.append(classe);
-        if(c.faturamento_periodo!==null&&c.faturamento_periodo!==undefined){const faturamento=document.createElement('strong');faturamento.className='faturamento-abc';faturamento.textContent=moeda.format(c.faturamento_periodo);abc.append(faturamento);}abc.title='Faturamento no período do Excel. Grupo vinculado conta uma vez na classificação. Filtros não alteram a classe.';tr.append(abc);
+        abc.title='Classificação pelo faturamento no período do Excel. Grupo vinculado conta uma vez. Filtros não alteram a classe.';tr.append(abc);
         const frequencia=document.createElement('td'),badge=document.createElement('span');badge.className='frequencia-cliente';badge.textContent=c.frequencia_meses===null?'Sem média definida':numero.format(Number(c.frequencia_meses))+' meses';frequencia.append(badge);tr.append(frequencia);
         const ultima=document.createElement('td');ultima.textContent=c.ultima_compra?data(c.ultima_compra):'Sem compra identificada';
         const grupo=grupoClienteMarine(c,dataReferencia||new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'}));
