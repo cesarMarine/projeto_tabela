@@ -416,17 +416,8 @@
 #painelCarrinho .painel-lista::-webkit-scrollbar-thumb { background:#64748b; border:2px solid #e2e8f0; border-radius:8px; }
 #painelCarrinho .painel-foot { flex-shrink:0; max-height:40vh; max-height:40dvh; overflow-y:auto; padding:8px 12px; }
 #painelCarrinho .total-linha { margin-bottom:4px; }
-#painelCarrinho .aviso-frete { margin:3px 0 7px; font-size:.68rem; }
-#painelCarrinho .carrinho-aviso-resumo { margin:0 0 4px; color:#92400e; font-size:.69rem; line-height:1.35; }
 #painelCarrinho .rodape-economia { margin:0 0 5px; padding:4px 8px; font-size:.7rem; }
 #painelCarrinho .rodape-economia strong { font-size:inherit; }
-#avisosCarrinho { border:0; border-radius:14px; padding:0; width:calc(100% - 32px); max-width:460px; max-height:85vh; max-height:85dvh; color:var(--texto); box-shadow:0 20px 70px #0005; }
-#avisosCarrinho::backdrop { background:rgba(0,15,30,.65); }
-#avisosCarrinho .avisos-cabecalho { display:flex; justify-content:space-between; align-items:center; padding:14px 18px; background:var(--azul-800); color:white; }
-#avisosCarrinho .avisos-fechar { border:0; background:transparent; color:white; font-size:1.2rem; cursor:pointer; }
-#avisosCarrinho .avisos-conteudo { padding:18px; overflow-y:auto; max-height:65vh; line-height:1.5; }
-#avisosCarrinho .carrinho-aviso-resumo { margin:0 0 12px; font-size:.88rem; }
-#avisosCarrinho .aviso-frete { margin:12px 0; font-size:.8rem; }
 #painelCarrinho .item-valores > div { flex-wrap:wrap; }
 .item-valores { display: flex; flex-direction: column; gap: 1px; }
 .item-linha-valor { font-size: .7rem; color: var(--cinza-500); font-weight: 600; }
@@ -705,19 +696,6 @@
 </div>
 </div>
 
-<dialog id="avisosCarrinho" aria-labelledby="tituloAvisosCarrinho" onclose="document.getElementById('painelCarrinho').classList.add('on')">
-  <div class="avisos-cabecalho">
-    <strong id="tituloAvisosCarrinho">Antes de revisar seu pedido</strong>
-    <button type="button" class="avisos-fechar" aria-label="Fechar avisos e abrir carrinho" onclick="document.getElementById('avisosCarrinho').close()">✕</button>
-  </div>
-  <div class="avisos-conteudo">
-    <div id="avisosCarrinhoResumo"></div>
-    <p class="aviso-frete">Frete grátis para pedidos acima de R$ 4.000,00.</p>
-    <p id="avisoPrazoCarrinho" class="prazo-pedidos-carrinho" hidden>Antecipe seu pedido nesta reta final do ano.</p>
-    <button type="button" class="btn-finalizar" onclick="document.getElementById('avisosCarrinho').close()">Continuar para o carrinho</button>
-  </div>
-</dialog>
-
 <div class="modal-bg" id="modalBg" onclick="fecharModal(event)">
   <div class="modal" onclick="event.stopPropagation()">
     <div class="modal-head">
@@ -987,13 +965,6 @@ function atualizarResumoPedidoTopo(total, quantidade) {
 
 function abrirCarrinhoParaEnvio() {
   if (!clienteLogado || !Object.keys(carrinho).length) return;
-  const painel = document.getElementById('painelCarrinho');
-  if (painel.classList.contains('on')) return;
-  const avisos = document.getElementById('avisosCarrinho');
-  if (avisos && typeof avisos.showModal === 'function') {
-    if (!avisos.open) avisos.showModal();
-    return;
-  }
   document.getElementById('painelCarrinho').classList.add('on');
 }
 
@@ -3672,21 +3643,10 @@ function atualizarCarrinho() {
     ? `<div class="rodape-economia">Economia: <strong>R$ ${fmtMoeda(economiaTotal)}</strong></div>`
     : '';
 
-  // 👇 AVISO DE RASCUNHO + CONFIRMAÇÃO DO VENDEDOR 👇
-  let textoValidade = '';
-  if (dataValidadeTabela) {
-    const [ano, mes, dia] = dataValidadeTabela.split('-');
-    textoValidade = ` Preços até <strong>${dia}/${mes}/${ano}</strong>.`;
-  }
-
-  const rodapeAviso = Object.keys(carrinho).length > 0
-    ? `<p class="carrinho-aviso-resumo"><strong>Rascunho não reserva estoque.</strong> Envie para confirmação do vendedor.${textoValidade}</p>`
-    : '';
-
   document.getElementById('carrinhoTotal').textContent = `R$ ${fmtMoeda(total)}`;
   const listaCarrinhoEl = document.getElementById('listaCarrinho');
   const rolagemCarrinho = listaCarrinhoEl.scrollTop;
-  const conteudoCarrinho = html || '<div style="text-align:center;color:#94a3b8;padding:20px;">Vazio</div>';
+  const conteudoCarrinho = html ? html + rodapeEconomia : '<div style="text-align:center;color:#94a3b8;padding:20px;">Vazio</div>';
   if (listaCarrinhoEl.conteudoRenderizado !== conteudoCarrinho) {
     listaCarrinhoEl.innerHTML = conteudoCarrinho;
     listaCarrinhoEl.conteudoRenderizado = conteudoCarrinho;
@@ -3695,9 +3655,6 @@ function atualizarCarrinho() {
   if(typeof atualizarAvisoIndisponiveis==='function')atualizarAvisoIndisponiveis();
 
    
-
-  const avisosResumo = document.getElementById('avisosCarrinhoResumo');
-  if (avisosResumo) avisosResumo.innerHTML = rodapeAviso + rodapeEconomia;
 
   // Mantém o autosave rodando
   if(typeof aplicandoPrecosCarrinho==='undefined'||!aplicandoPrecosCarrinho){
@@ -3822,7 +3779,6 @@ document.addEventListener('input', function(e) {
   function atualizarPrazoPedidos(){
     const prazo=prazoPedidosFimAno();
     document.getElementById('avisoPrazoPedidos').hidden=!prazo.ativo;
-    document.getElementById('avisoPrazoCarrinho').hidden=!prazo.ativo;
     document.getElementById('diasPrazoPedidos').textContent=prazo.dias===1?'Último dia desta reta final':'Reta final · '+prazo.dias+' dias úteis';
     if(typeof atualizarPosicaoBarras==='function')atualizarPosicaoBarras();
     return prazo.ativo;
