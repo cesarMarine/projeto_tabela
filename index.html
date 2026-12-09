@@ -420,6 +420,13 @@
 #painelCarrinho .carrinho-aviso-resumo { margin:0 0 4px; color:#92400e; font-size:.69rem; line-height:1.35; }
 #painelCarrinho .rodape-economia { margin:0 0 5px; padding:4px 8px; font-size:.7rem; }
 #painelCarrinho .rodape-economia strong { font-size:inherit; }
+#avisosCarrinho { border:0; border-radius:14px; padding:0; width:calc(100% - 32px); max-width:460px; max-height:85vh; max-height:85dvh; color:var(--texto); box-shadow:0 20px 70px #0005; }
+#avisosCarrinho::backdrop { background:rgba(0,15,30,.65); }
+#avisosCarrinho .avisos-cabecalho { display:flex; justify-content:space-between; align-items:center; padding:14px 18px; background:var(--azul-800); color:white; }
+#avisosCarrinho .avisos-fechar { border:0; background:transparent; color:white; font-size:1.2rem; cursor:pointer; }
+#avisosCarrinho .avisos-conteudo { padding:18px; overflow-y:auto; max-height:65vh; line-height:1.5; }
+#avisosCarrinho .carrinho-aviso-resumo { margin:0 0 12px; font-size:.88rem; }
+#avisosCarrinho .aviso-frete { margin:12px 0; font-size:.8rem; }
 #painelCarrinho .item-valores > div { flex-wrap:wrap; }
 .item-valores { display: flex; flex-direction: column; gap: 1px; }
 .item-linha-valor { font-size: .7rem; color: var(--cinza-500); font-weight: 600; }
@@ -686,8 +693,6 @@
     <span>Total:</span>
     <span id="carrinhoTotal">R$ 0,00</span>
   </div>
-  <p class="aviso-frete">O frete é grátis para pedidos acima de R$ 4.000,00</p>
-  <p id="avisoPrazoCarrinho" class="prazo-pedidos-carrinho" hidden>Não deixe para 17/12: antecipe o envio para dar tempo de separar e despachar.</p>
   <div style="display:flex; gap:8px;">
     <button type="button" onclick="salvarRascunho()" 
             style="flex:1; background:#003366; color:white; border:none; padding:10px; border-radius:8px; font-weight:800; font-size:0.85rem; cursor:pointer;">
@@ -699,6 +704,19 @@
   </div>
 </div>
 </div>
+
+<dialog id="avisosCarrinho" aria-labelledby="tituloAvisosCarrinho" onclose="document.getElementById('painelCarrinho').classList.add('on')">
+  <div class="avisos-cabecalho">
+    <strong id="tituloAvisosCarrinho">Antes de revisar seu pedido</strong>
+    <button type="button" class="avisos-fechar" aria-label="Fechar avisos e abrir carrinho" onclick="document.getElementById('avisosCarrinho').close()">✕</button>
+  </div>
+  <div class="avisos-conteudo">
+    <div id="avisosCarrinhoResumo"></div>
+    <p class="aviso-frete">Frete grátis para pedidos acima de R$ 4.000,00.</p>
+    <p id="avisoPrazoCarrinho" class="prazo-pedidos-carrinho" hidden>Antecipe seu pedido nesta reta final do ano.</p>
+    <button type="button" class="btn-finalizar" onclick="document.getElementById('avisosCarrinho').close()">Continuar para o carrinho</button>
+  </div>
+</dialog>
 
 <div class="modal-bg" id="modalBg" onclick="fecharModal(event)">
   <div class="modal" onclick="event.stopPropagation()">
@@ -969,6 +987,13 @@ function atualizarResumoPedidoTopo(total, quantidade) {
 
 function abrirCarrinhoParaEnvio() {
   if (!clienteLogado || !Object.keys(carrinho).length) return;
+  const painel = document.getElementById('painelCarrinho');
+  if (painel.classList.contains('on')) return;
+  const avisos = document.getElementById('avisosCarrinho');
+  if (avisos && typeof avisos.showModal === 'function') {
+    if (!avisos.open) avisos.showModal();
+    return;
+  }
   document.getElementById('painelCarrinho').classList.add('on');
 }
 
@@ -1894,7 +1919,7 @@ function receberOportunidadeNoCarrinho() {
   if(!Number.isSafeInteger(quantidade)||quantidade<1||quantidade>999){sessionStorage.removeItem('oportunidade_cruiser');return;}
   sessionStorage.removeItem('oportunidade_cruiser');
   setQtd(produto.codigo,Number(carrinho[produto.codigo]?.qtd||0)+quantidade);
-  document.getElementById('painelCarrinho').classList.add('on');
+  abrirCarrinhoParaEnvio();
 }
 
 const acessosRegistradosSessao = new Map();
@@ -3671,15 +3696,8 @@ function atualizarCarrinho() {
 
    
 
-  let rodapeEcoEl = document.getElementById('rodapeEconomiaCarrinho');
-  if (!rodapeEcoEl) {
-    rodapeEcoEl = document.createElement('div');
-    rodapeEcoEl.id = 'rodapeEconomiaCarrinho';
-    const foot = document.querySelector('#painelCarrinho .painel-foot');
-    if (foot) foot.insertBefore(rodapeEcoEl, foot.firstChild);
-  }
-    // 👇 JUNTA OS DOIS AVISOS AQUI 👇
-  rodapeEcoEl.innerHTML = rodapeAviso + rodapeEconomia;
+  const avisosResumo = document.getElementById('avisosCarrinhoResumo');
+  if (avisosResumo) avisosResumo.innerHTML = rodapeAviso + rodapeEconomia;
 
   // Mantém o autosave rodando
   if(typeof aplicandoPrecosCarrinho==='undefined'||!aplicandoPrecosCarrinho){
@@ -3738,7 +3756,10 @@ async function autosaveCarrinho() {
   });
 }
 
-function toggleCarrinho() { document.getElementById('painelCarrinho').classList.toggle('on'); }
+function toggleCarrinho() {
+  if (document.getElementById('painelCarrinho').classList.contains('on')) fecharCarrinho();
+  else abrirCarrinhoParaEnvio();
+}
 function fecharCarrinho() { document.getElementById('painelCarrinho').classList.remove('on'); }
 
 let deb;
@@ -3808,7 +3829,7 @@ document.addEventListener('input', function(e) {
   }
   document.getElementById('revisarPedidoPrazo').addEventListener('click',()=>{
     if(!clienteLogado){document.getElementById('inputCnpj').focus();return;}
-    document.getElementById('painelCarrinho').classList.add('on');
+    abrirCarrinhoParaEnvio();
   });
   if(atualizarPrazoPedidos()){
     const temporizador=setInterval(()=>{if(!atualizarPrazoPedidos())clearInterval(temporizador);},60000);
