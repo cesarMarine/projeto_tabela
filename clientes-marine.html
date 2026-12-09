@@ -68,7 +68,7 @@
       </div></details>
       <div id="filtros-ativos" class="filtros-ativos"></div>
       <div id="mensagem" class="mensagem" role="status" hidden></div>
-      <section class="grade" aria-label="Clientes"><table><thead><tr><th>NOME DO CLIENTE</th><th>EMAIL DO CLIENTE</th><th>FREQUÊNCIA MÉDIA<br>DE COMPRAS EM MESES</th><th>TICKET MÉDIO<br>DO PEDIDO</th><th>DATA DA<br>ÚLTIMA COMPRA</th><th>EVOLUÇÃO<br>DO TOTAL COMPRADO</th></tr></thead><tbody id="linhas"></tbody></table></section>
+      <section class="grade" aria-label="Clientes"><table><thead><tr><th>NOME DO CLIENTE</th><th>EMAIL DO CLIENTE</th><th>FREQUÊNCIA MÉDIA<br>DE COMPRAS EM MESES</th><th>DATA DA<br>ÚLTIMA COMPRA</th><th>EVOLUÇÃO<br>DO TOTAL COMPRADO</th></tr></thead><tbody id="linhas"></tbody></table></section>
       <div class="rodape"><span id="atualizacao">Uma única compra deixa a frequência em branco.</span><div class="paginacao"><button id="anterior" class="secundario" type="button" disabled>Anterior</button><span id="pagina"></span><button id="proxima" class="secundario" type="button" disabled>Próxima</button></div></div>
     </main>
   </section>
@@ -112,7 +112,7 @@
           const marca=document.createElement('span');marca.className='perfil-marca '+classe;marca.textContent=texto;marca.title=p.motivo+(p.referencia?' Base: '+data(p.referencia)+'.':'');bloco.append(marca);
         }return bloco;
       }
-      function linha(c){
+      function linha(c,previa=false){
         const tr=document.createElement('tr');tr.className='linha-cliente';
         const nome=document.createElement('td');nome.className='nome-cliente';
         if(c.cnpj){const abrir=document.createElement('button');abrir.type='button';abrir.className='nome-abrir';abrir.dataset.evolucaoCliente=c.cnpj;abrir.textContent=c.nome;abrir.title='Ver compras mês a mês e evolução';nome.append(abrir);}else nome.textContent=c.nome;tr.append(nome);
@@ -121,7 +121,7 @@
         if(c.email){const a=document.createElement('a');a.className='email-cliente';a.href='mailto:'+encodeURIComponent(c.email);a.textContent=c.email;email.append(a);}
         else{const badge=document.createElement('span');badge.className='sem-email';badge.textContent='Sem e-mail';email.append(badge);}tr.append(email);
         const frequencia=document.createElement('td'),badge=document.createElement('span');badge.className='frequencia-cliente';badge.textContent=c.frequencia_meses===null?'Sem média definida':numero.format(Number(c.frequencia_meses))+' meses';frequencia.append(badge);tr.append(frequencia);
-        const ticket=document.createElement('td');ticket.className='ticket-cliente';ticket.textContent=c.ticket_medio===null?'—':moeda.format(Number(c.ticket_medio));tr.append(ticket);
+        if(previa){const ticket=document.createElement('td');ticket.className='ticket-cliente';ticket.textContent=c.ticket_medio===null?'—':moeda.format(Number(c.ticket_medio));tr.append(ticket);}
         const ultima=document.createElement('td');ultima.textContent=c.ultima_compra?data(c.ultima_compra):'Sem compra identificada';
         const grupo=grupoClienteMarine(c,dataReferencia||new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'}));
         if(grupo.dias!==null&&grupo.dias>=0){const detalhe=document.createElement('small');detalhe.className='dias-compra';detalhe.textContent=grupo.dias===0?'Hoje':grupo.dias===1?'Há 1 dia':'Há '+grupo.dias+' dias';ultima.append(detalhe);}tr.append(ultima);
@@ -134,11 +134,11 @@
         for(const cliente of clientesAtuais){
           const grupo=grupoClienteMarine(cliente,dataReferencia);
           if(agrupar&&grupo.chave!==anterior){
-            const tr=document.createElement('tr'),td=document.createElement('td'),titulo=document.createElement('strong'),descricao=document.createElement('span');tr.className='grupo-clientes';td.colSpan=6;titulo.textContent=grupo.titulo;descricao.textContent=grupo.descricao;td.append(titulo,descricao);tr.append(td);corpo.append(tr);anterior=grupo.chave;
+            const tr=document.createElement('tr'),td=document.createElement('td'),titulo=document.createElement('strong'),descricao=document.createElement('span');tr.className='grupo-clientes';td.colSpan=5;titulo.textContent=grupo.titulo;descricao.textContent=grupo.descricao;td.append(titulo,descricao);tr.append(td);corpo.append(tr);anterior=grupo.chave;
           }
           corpo.append(linha(cliente));
         }
-        if(!clientesAtuais.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=6;td.className='vazio';td.textContent='Nenhum cliente neste filtro. Tente outra combinação ou atualize a planilha em Atualizar dados.';tr.append(td);corpo.append(tr);}
+        if(!clientesAtuais.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=5;td.className='vazio';td.textContent='Nenhum cliente neste filtro. Tente outra combinação ou atualize a planilha em Atualizar dados.';tr.append(td);corpo.append(tr);}
       }
       function descreverFiltros(){
         const partes=[];
@@ -208,7 +208,7 @@
         try{
           const body=new FormData();body.append('arquivo',arquivo);body.append('publico',$('publico-importacao').value);const d=await api('/importacao/conferir',{method:'POST',body});
           tokenImportacao=d.token;$('resumo-importacao').textContent=`${d.total.toLocaleString('pt-BR')} clientes conferidos${d.sem_email?' · '+d.sem_email.toLocaleString('pt-BR')+' sem e-mail':''}. Prévia dos primeiros ${d.previa.length}:`;
-          for(const c of d.previa)$('linhas-previa').append(linha(c));$('previa-importacao').hidden=false;$('confirmar').hidden=false;
+          for(const c of d.previa)$('linhas-previa').append(linha(c,true));$('previa-importacao').hidden=false;$('confirmar').hidden=false;
           mensagem('mensagem-importacao','Arquivo conferido.'+(d.ignorados?` ${d.ignorados} cliente(s) fora do público selecionado foram ignorados.`:'')+(d.historico?' Histórico mensal incluído.':' Este Excel antigo não tem histórico mensal: gere o novo arquivo no CRM para habilitar a evolução.')+' Ao confirmar, clientes ausentes da lista nova deixarão de aparecer somente no marketing.');
         }catch(e){mensagem('mensagem-importacao',e.message,true);}
         finally{bloquearImportacao(false);}
