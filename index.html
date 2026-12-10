@@ -680,14 +680,15 @@
   </div>
   <div class="painel-lista" id="listaCarrinho"></div>
   <div class="painel-foot">
+  <div id="statusSalvamentoCarrinho" role="status" aria-live="polite" style="font-size:.76rem; font-weight:700; margin-bottom:8px; color:#64748b;">Salvamento automático</div>
   <div class="total-linha">
     <span>Total:</span>
     <span id="carrinhoTotal">R$ 0,00</span>
   </div>
   <div style="display:flex; gap:8px;">
-    <button type="button" onclick="salvarRascunho()" 
+    <button type="button" onclick="salvarRascunho()" hidden
             style="flex:1; background:#003366; color:white; border:none; padding:10px; border-radius:8px; font-weight:800; font-size:0.85rem; cursor:pointer;">
-      💾 Salvar Rascunho
+      Tentar novamente
     </button>
     <button type="button" class="btn-finalizar" onclick="finalizarPedido()" style="flex:1.5;">
       🚀 Enviar Pedido
@@ -1113,11 +1114,73 @@ let pedidoEmEdicaoId = null;
 let filaOperacoesPedido = Promise.resolve();
 let rascunhoVerificadoNestaSessao = false;
 let revisaoRascunho = null, gravacaoAtualRascunho = null, assinaturaRascunhoSalva = '', rascunhoBloqueado = false;
+let estruturaSalvaRascunho = null, gravandoPedidoManual = false;
+let falhaSalvamentoRascunho = false;
+function atualizarEstadoSalvamento(){
+  const aviso=document.querySelector('#statusSalvamentoCarrinho');if(!aviso)return;
+  const ocupado=isAutosaving||gravandoPedidoManual;
+  const pendente=rascunhoBloqueado||falhaSalvamentoRascunho;
+  const alterado=assinaturaRascunho()!==assinaturaRascunhoSalva;
+  const temItens=Object.keys(carrinho).length>0||pedidoEmEdicaoId;
+  aviso.textContent=ocupado?'Salvando…':pendente?'Salvamento pendente — seus itens estão neste aparelho.':!rascunhoVerificadoNestaSessao?'Conferindo rascunho…':temItens&&alterado?'Salvamento pendente…':temItens?'Salvo automaticamente':'Salvamento automático';
+  aviso.style.color=pendente?'#b45309':ocupado||alterado?'#64748b':'#047857';
+  const botao=document.querySelector('button[onclick="salvarRascunho()"]');
+  if(botao){botao.hidden=!pendente;botao.disabled=ocupado;botao.textContent=ocupado?'Salvando…':rascunhoBloqueado?'Conferir e salvar':'Tentar novamente';}
+}
+function estruturaItensRascunho(itens,composicao=null){
+  const lista=(itens||[]).map(i=>[String(i.codigo??i.codigo_produto),Number(i.qtd??i.quantidade)]).sort((a,b)=>a[0].localeCompare(b[0]));
+  const kits=Object.entries(composicao?.carrinho||{}).filter(([,i])=>i.kit).map(([codigo,i])=>[codigo,Number(i.qtd),String(i.kit.id??codigo),Number(i.kit.multiplicador||i.kit.minimo||1),(i.kit.componentes||[]).map(c=>[String(c.codigo),Number(c.quantidade)]).sort((a,b)=>a[0].localeCompare(b[0]))]).sort((a,b)=>a[0].localeCompare(b[0]));
+  return JSON.stringify({itens:lista,kits});
+}
+function estruturaAtualRascunho(){return estruturaItensRascunho(itensPedidoComAgrupados(),dadosComposicaoAgrupados().composicao_agrupados);}
+async function consultarGravacaoPedido(url,opcoes={}){
+  const controle=typeof AbortController!=='undefined'?new AbortController():null;let temporizador;
+  const limite=new Promise((_,rejeitar)=>{temporizador=setTimeout(()=>{controle?.abort();rejeitar(Error('A conexão demorou para responder. Seus itens foram preservados. Tente novamente.'));},20000);});
+  try{return await Promise.race([(async()=>{const resposta=await fetch(url,{...opcoes,cache:'no-store',...(controle?{signal:controle.signal}:{})});return {resposta,dados:await resposta.json()};})(),limite]);}
+  finally{clearTimeout(temporizador);}
+}
+function reunirCarrinhosRascunho(pedido){
+  const salvo=pedido.composicao_agrupados?.versao===1?pedido.composicao_agrupados.carrinho:null;
+  const remoto=salvo||Object.fromEntries((pedido.itens||[]).map(i=>{const codigo=String(i.codigo_produto),p=buscarItem(codigo);return [codigo,{qtd:Number(i.quantidade),precoBase:p?.precoBase||0,desc:p?.subgrupo||i.descricao||codigo,img:p?.imagem_url||'',esgotado:Boolean(i.esgotado)||!p}];}));
+  const reunido=JSON.parse(JSON.stringify(carrinho));
+  for(const [codigo,item] of Object.entries(remoto)){
+    if(!Number.isSafeInteger(Number(item.qtd))||Number(item.qtd)<=0)throw Error('Um item salvo precisa ser conferido em Meus Pedidos. Seu carrinho foi preservado.');
+    if(reunido[codigo]){
+      const assinaturaKit=i=>JSON.stringify(i.kit?{id:i.kit.id,multiplicador:i.kit.multiplicador||i.kit.minimo,componentes:(i.kit.componentes||[]).map(c=>[String(c.codigo),Number(c.quantidade)]).sort((a,b)=>a[0].localeCompare(b[0]))}:null);
+      if(assinaturaKit(reunido[codigo])!==assinaturaKit(item))throw Error('Há conjuntos com composições diferentes. Confira Meus Pedidos antes de continuar; seus itens estão preservados.');
+      reunido[codigo].qtd=Math.max(Number(reunido[codigo].qtd),Number(item.qtd));
+    }else reunido[codigo]=JSON.parse(JSON.stringify(item));
+  }
+  // Keep both originals before the user-approved union; quantities are never added twice.
+  localStorage.setItem(chaveCopiaRascunho()+':antes_reconciliacao',JSON.stringify({em:Date.now(),carrinhoLocal:carrinho,pedidoSalvo:pedido}));
+  carrinho=reunido;carrinhoTemComposicao=Boolean(salvo)||Object.values(carrinho).some(i=>i.kit);
+}
+async function conferirVersaoRascunho(){
+  if(!pedidoEmEdicaoId&&!rascunhoBloqueado)return true;
+  guardarCopiaRascunho();
+  const {resposta,dados}=await consultarGravacaoPedido(`/api/cliente/${encodeURIComponent(clienteLogado.cnpj)}/pedidos`);
+  if(!resposta.ok||!dados.ok)throw Error('Não foi possível conferir o pedido salvo. Seus itens foram preservados.');
+  const pedido=(dados.pedidos||[]).find(p=>String(p.id)===String(pedidoEmEdicaoId));
+  if(!pedido||String(pedido.status).toUpperCase()!=='RASCUNHO'){
+    rascunhoBloqueado=true;alert(pedido?'Este pedido já foi enviado. Confira Meus Pedidos. Os itens deste aparelho foram preservados.':'Este rascunho não está mais disponível. Confira Meus Pedidos. Os itens deste aparelho foram preservados.');return false;
+  }
+  const revisao=Number(pedido.revisao_rascunho);
+  if(pedido.revisao_rascunho==null||!Number.isSafeInteger(revisao))throw Error('Não foi possível confirmar a versão do rascunho. Seus itens foram preservados.');
+  if(revisao===revisaoRascunho&&!rascunhoBloqueado)return true;
+  const remota=estruturaItensRascunho(pedido.itens,pedido.composicao_agrupados);
+  if(remota===estruturaAtualRascunho()||estruturaSalvaRascunho!==null&&remota===estruturaSalvaRascunho){
+    revisaoRascunho=revisao;estruturaSalvaRascunho=remota;rascunhoBloqueado=false;guardarCopiaRascunho();return true;
+  }
+  rascunhoBloqueado=true;
+  if(!confirm('O pedido salvo tem itens diferentes dos deste aparelho. Deseja reunir os dois carrinhos para revisar?\n\nNenhum produto será removido. Para produtos repetidos, será mantida a maior quantidade, sem somar duas vezes.\n\nCancelar mantém tudo como está.'))return false;
+  reunirCarrinhosRascunho(pedido);revisaoRascunho=revisao;estruturaSalvaRascunho=remota;gravacaoAtualRascunho=null;rascunhoBloqueado=false;guardarCopiaRascunho();
+  atualizarCarrinho();abrirCarrinhoParaEnvio();alert('Os itens foram reunidos e serão salvos automaticamente. Revise as quantidades antes de enviar o pedido.');return false;
+}
 function assinaturaRascunho(){return JSON.stringify(carrinho);}
 function chaveCopiaRascunho(){return 'rascunho_protegido_b2b:'+String(clienteLogado?.cnpj||'');}
 function guardarCopiaRascunho(){
   if(!clienteLogado||!rascunhoVerificadoNestaSessao)return;
-  try{localStorage.setItem(chaveCopiaRascunho(),JSON.stringify({cnpj:clienteLogado.cnpj,id:pedidoEmEdicaoId,revisao:revisaoRascunho,carrinho,gravacao:gravacaoAtualRascunho,pendente:assinaturaRascunho()!==assinaturaRascunhoSalva,em:Date.now()}));}catch(e){console.warn('Não foi possível guardar a cópia local do rascunho.');}
+  try{localStorage.setItem(chaveCopiaRascunho(),JSON.stringify({cnpj:clienteLogado.cnpj,id:pedidoEmEdicaoId,revisao:revisaoRascunho,carrinho,gravacao:gravacaoAtualRascunho,estruturaSalva:estruturaSalvaRascunho,pendente:assinaturaRascunho()!==assinaturaRascunhoSalva,em:Date.now()}));}catch(e){console.warn('Não foi possível guardar a cópia local do rascunho.');}
 }
 function dadosGravacaoRascunho(status){
   const assinatura=JSON.stringify({status,itens:itensPedidoComAgrupados(),composicao:dadosComposicaoAgrupados()});
@@ -1125,10 +1188,13 @@ function dadosGravacaoRascunho(status){
   guardarCopiaRascunho();
   return {revisao_rascunho:revisaoRascunho,gravacao_cliente:gravacaoAtualRascunho.token};
 }
-function confirmarGravacaoRascunho(j,assinaturaEnviada){
+function confirmarGravacaoRascunho(j,assinaturaEnviada,estruturaEnviada){
   if(!Number.isSafeInteger(Number(j.revisao_rascunho))||j.revisao_rascunho==null)throw Error('O servidor precisa da atualização de salvamento protegido. Seus itens foram mantidos.');
   pedidoEmEdicaoId=j.id;revisaoRascunho=Number(j.revisao_rascunho);rascunhoBloqueado=false;
+  estruturaSalvaRascunho=estruturaEnviada??null;
+  falhaSalvamentoRascunho=false;
   assinaturaRascunhoSalva=assinaturaEnviada;guardarCopiaRascunho();
+  atualizarEstadoSalvamento();
 }
 function confirmarExclusaoRascunho(id){
   return confirm(`Deseja excluir o rascunho #${id} inteiro? Todos os itens serão removidos.`)&&confirm('CONFIRMAÇÃO FINAL: deseja realmente apagar esse rascunho e todos os seus itens? Cancelar mantém o pedido.');
@@ -1136,7 +1202,7 @@ function confirmarExclusaoRascunho(id){
 window.addEventListener('online',()=>{if(rascunhoVerificadoNestaSessao&&!rascunhoBloqueado)void autosaveCarrinho();});
 window.addEventListener('pagehide',()=>{
   guardarCopiaRascunho();
-  if(!clienteLogado||!rascunhoVerificadoNestaSessao||rascunhoBloqueado||isAutosaving||assinaturaRascunho()===assinaturaRascunhoSalva)return;
+  if(!clienteLogado||!rascunhoVerificadoNestaSessao||rascunhoBloqueado||isAutosaving||gravandoPedidoManual||assinaturaRascunho()===assinaturaRascunhoSalva)return;
   const itens=itensPedidoComAgrupados();if(!itens.length&&!pedidoEmEdicaoId)return;
   const body=JSON.stringify({...dadosGravacaoRascunho('RASCUNHO'),...dadosComposicaoAgrupados(),id:pedidoEmEdicaoId,cnpj_cliente:clienteLogado.cnpj,codigo_representante:clienteLogado.representante,itens});
   if(new Blob([body]).size<60000)void fetch('/api/pedidos/autosave',{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true}).catch(()=>{});
@@ -1239,6 +1305,7 @@ function carregarPedidoParaEdicao(idPedido, jsonItensStr, composicao = null) {
     const dados = JSON.parse(jsonItensStr);
     const itens = Array.isArray(dados) ? dados : dados.itens;
     composicao = composicao || dados.composicao;
+    estruturaSalvaRascunho=idPedido==null?null:estruturaItensRascunho(itens,composicao);
     carrinhoTemComposicao = false;
     carrinho = {};
     pedidoEmEdicaoId = idPedido;
@@ -1276,11 +1343,12 @@ function carregarPedidoParaEdicao(idPedido, jsonItensStr, composicao = null) {
 async function salvarRascunho() {
   return enfileirarOperacaoPedido(async () => {
   if(!rascunhoVerificadoNestaSessao){alert('Aguarde a recuperação do rascunho antes de salvar.');return;}
+  try{if(!await conferirVersaoRascunho()){atualizarEstadoSalvamento();return;}}catch(e){falhaSalvamentoRascunho=true;atualizarEstadoSalvamento();alert(e.message);return;}
   const itens = itensPedidoComAgrupados();
 
   if (itens.length === 0) { alert('Seu carrinho está vazio.'); return; }
   const total = itens.reduce((acc, it) => acc + Math.round(it.precoFinal * it.qtd * 100), 0) / 100;
-  const assinaturaEnviada=assinaturaRascunho(),persistencia=dadosGravacaoRascunho('RASCUNHO');
+  const assinaturaEnviada=assinaturaRascunho(),persistencia=dadosGravacaoRascunho('RASCUNHO'),estruturaEnviada=estruturaAtualRascunho();
 
   // Desabilita o botão para não clicar 2 vezes enquanto salva
   const btnSalvar = document.querySelector('button[onclick="salvarRascunho()"]');
@@ -1291,7 +1359,9 @@ async function salvarRascunho() {
   }
 
   try {
-    const r = await fetch('/api/pedidos', {
+    gravandoPedidoManual=true;
+    atualizarEstadoSalvamento();
+    const {dados:j} = await consultarGravacaoPedido('/api/pedidos', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -1305,23 +1375,25 @@ async function salvarRascunho() {
         itens
       })
     });
-    const j = await r.json();
-
     if(j.precos)aplicarCotacaoCarrinho(j.precos);
     if (j.ok) {
-      confirmarGravacaoRascunho(j,assinaturaEnviada);
-      alert('💾 Rascunho salvo no banco com sucesso!');
+      confirmarGravacaoRascunho(j,assinaturaEnviada,estruturaEnviada);
     } else {
-      alert('❌ Erro ao salvar rascunho: ' + j.erro);
+      falhaSalvamentoRascunho=true;
+      if(['RASCUNHO_DESATUALIZADO','RASCUNHO_CONFLITO'].includes(j.codigo)){rascunhoBloqueado=true;guardarCopiaRascunho();alert('O pedido recebeu outra atualização. Toque em Conferir e salvar para continuar. Seus itens foram preservados.');}
+      else alert('❌ Erro ao salvar rascunho: ' + j.erro);
     }
   } catch (e) {
-    alert('❌ Erro de conexão ao salvar o rascunho. O pedido é muito grande, aguarde um momento e tente novamente.');
+    falhaSalvamentoRascunho=true;
+    guardarCopiaRascunho();alert(e.message||'Não foi possível confirmar o salvamento. Seus itens foram preservados; tente novamente.');
   } finally {
+    gravandoPedidoManual=false;
     // Devolve o botão ao normal após terminar
     if (btnSalvar) {
       btnSalvar.innerHTML = textoOriginal;
       btnSalvar.disabled = false;
     }
+    atualizarEstadoSalvamento();
   }
   });
 }
@@ -1390,6 +1462,7 @@ function aplicarCotacaoCarrinho(cotacao){
   }
   if(mudou){aplicandoPrecosCarrinho=true;try{atualizarCarrinho();}finally{aplicandoPrecosCarrinho=false;}}
   if(typeof atualizarAvisoIndisponiveis==='function')atualizarAvisoIndisponiveis();
+  atualizarEstadoSalvamento();
 }
 async function atualizarPrecosCarrinho(forcar=false){
   if(atualizandoPrecosCarrinho||!clienteLogado||!Object.keys(carrinho).length||document.hidden||isAutosaving)return;
@@ -1782,15 +1855,15 @@ porcentagemAcrescimo = parseFloat(
 
 async function finalizarPedido() {
   return enfileirarOperacaoPedido(async () => {
-  if(!rascunhoVerificadoNestaSessao||rascunhoBloqueado){alert('Confira Meus Pedidos antes de enviar. Seus itens locais foram preservados.');return;}
+  if(!rascunhoVerificadoNestaSessao){alert('Aguarde a recuperação do rascunho antes de enviar. Seus itens foram preservados.');return;}
+  try{if(!await conferirVersaoRascunho())return;}catch(e){alert(e.message);return;}
   const itens = itensPedidoComAgrupados();
   let idParaEnvio = pedidoEmEdicaoId;
   if (itens.length === 0) { alert('Seu carrinho está vazio.'); return; }
 
   if (!pedidoEmEdicaoId) {
     try {
-      const r = await fetch(`/api/cliente/${encodeURIComponent(clienteLogado.cnpj)}/pedidos`);
-      const j = await r.json();
+      const {resposta:r,dados:j} = await consultarGravacaoPedido(`/api/cliente/${encodeURIComponent(clienteLogado.cnpj)}/pedidos`);
       if(!r.ok||!j.ok)throw Error('Não foi possível conferir os rascunhos existentes.');
       const rascunhoExistente = j.pedidos?.find(p => (p.status || '').toUpperCase() === 'RASCUNHO');
       if (rascunhoExistente) {
@@ -1803,6 +1876,7 @@ async function finalizarPedido() {
   if (!confirm(`Deseja finalizar e enviar este pedido no valor de R$ ${fmtMoeda(total)}?`)) return;
 
   try {
+    gravandoPedidoManual=true;
     pedidoEmEdicaoId = idParaEnvio;
     const dadosEnvio = {
       ...dadosGravacaoRascunho('ENVIADO'),
@@ -1815,12 +1889,12 @@ async function finalizarPedido() {
       itens
     };
     const enviar = async () => {
-      const resposta = await fetch('/api/pedidos', {
+      const {dados} = await consultarGravacaoPedido('/api/pedidos', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(dadosEnvio)
       });
-      return resposta.json();
+      return dados;
     };
     let j = await enviar();
     if(j.precos)aplicarCotacaoCarrinho(j.precos);
@@ -1833,8 +1907,12 @@ async function finalizarPedido() {
       localStorage.removeItem('carrinho_b2b');
       atualizarCarrinho();
       fecharCarrinho();
-    } else { alert('❌ Erro ao enviar o pedido: ' + j.erro); }
-  } catch (e) { alert('❌ Erro ao enviar o pedido.'); }
+    } else {
+      if(['RASCUNHO_DESATUALIZADO','RASCUNHO_CONFLITO'].includes(j.codigo)){rascunhoBloqueado=true;guardarCopiaRascunho();alert('O pedido recebeu outra atualização. Toque em Enviar Pedido novamente para conferir e continuar. Seus itens foram preservados.');}
+      else alert('❌ Erro ao enviar o pedido: ' + j.erro);
+    }
+  } catch (e) { guardarCopiaRascunho();alert(e.message||'Não foi possível confirmar o envio. Seus itens foram preservados; tente novamente.'); }
+  finally{gravandoPedidoManual=false;atualizarEstadoSalvamento();}
   });
 }
 
@@ -1926,14 +2004,14 @@ async function verificarRascunhoPendente() {
     try{
       let copia=null;
       try{copia=JSON.parse(localStorage.getItem(chaveCopiaRascunho())||'null');if(copia?.cnpj!==clienteLogado.cnpj)copia=null;}catch{}
-      const r=await fetch(`/api/cliente/${encodeURIComponent(clienteLogado.cnpj)}/pedidos`,{cache:'no-store'}),j=await r.json();
+      const {resposta:r,dados:j}=await consultarGravacaoPedido(`/api/cliente/${encodeURIComponent(clienteLogado.cnpj)}/pedidos`);
       if(!r.ok||!j.ok)throw Error('Nao foi possivel conferir o rascunho salvo.');
       const rascunho=j.pedidos?.find(p=>String(p.status).toUpperCase()==='RASCUNHO');
       if(copia?.pendente&&copia.gravacao?.token&&j.pedidos?.some(p=>p.status==='ENVIADO'&&p.ultima_gravacao_cliente===copia.gravacao.token)){
         localStorage.removeItem(chaveCopiaRascunho());copia=null;
       }
       if(copia?.pendente&&copia.carrinho&&typeof copia.carrinho==='object'){
-        carrinho=copia.carrinho;pedidoEmEdicaoId=copia.id;revisaoRascunho=copia.revisao;gravacaoAtualRascunho=copia.gravacao;assinaturaRascunhoSalva='';
+        carrinho=copia.carrinho;pedidoEmEdicaoId=copia.id;revisaoRascunho=copia.revisao;gravacaoAtualRascunho=copia.gravacao;assinaturaRascunhoSalva='';estruturaSalvaRascunho=copia.estruturaSalva||null;
         if(rascunho&&copia.gravacao?.token&&rascunho.ultima_gravacao_cliente===copia.gravacao.token){pedidoEmEdicaoId=rascunho.id;revisaoRascunho=Number(rascunho.revisao_rascunho);}
         else if(rascunho&&(String(rascunho.id)!==String(copia.id)||Number(rascunho.revisao_rascunho)!==Number(copia.revisao))||!rascunho&&copia.id){rascunhoBloqueado=true;alert('Existe uma versao diferente no banco. Recuperamos seus itens locais para nao perder nada. Confira Meus Pedidos antes de continuar. Nenhum item do banco foi substituido.');}
       }else if(rascunho){
@@ -3657,6 +3735,7 @@ function atualizarCarrinho() {
    
 
   // Mantém o autosave rodando
+  atualizarEstadoSalvamento();
   if(typeof aplicandoPrecosCarrinho==='undefined'||!aplicandoPrecosCarrinho){
   clearTimeout(timerAutosave);
   if (clienteLogado && (Object.keys(carrinho).length > 0 || pedidoEmEdicaoId || isAutosaving)) {
@@ -3687,27 +3766,29 @@ async function autosaveCarrinho() {
     if(!itens.length&&!pedidoEmEdicaoId)return true;
     if(assinaturaRascunho()===assinaturaRascunhoSalva&&pedidoEmEdicaoId)return true;
     isAutosaving=true;
-    const assinaturaEnviada=assinaturaRascunho(),persistencia=dadosGravacaoRascunho('RASCUNHO');
+    atualizarEstadoSalvamento();
+    const assinaturaEnviada=assinaturaRascunho(),persistencia=dadosGravacaoRascunho('RASCUNHO'),estruturaEnviada=estruturaAtualRascunho();
     const painelHead=document.querySelector('#painelCarrinho .painel-head span');
-    if(painelHead)painelHead.textContent='Seu Pedido (salvando...)';
+    if(painelHead)painelHead.textContent='Seu Pedido';
     try{
-      const r=await fetch('/api/pedidos/autosave',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...persistencia,...dadosComposicaoAgrupados(),id:pedidoEmEdicaoId,cnpj_cliente:clienteLogado.cnpj,codigo_representante:clienteLogado.representante,itens,total:itens.reduce((s,i)=>s+Math.round(i.precoFinal*i.qtd*100),0)/100})});
-      const j=await r.json();
+      const {resposta:r,dados:j}=await consultarGravacaoPedido('/api/pedidos/autosave',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...persistencia,...dadosComposicaoAgrupados(),id:pedidoEmEdicaoId,cnpj_cliente:clienteLogado.cnpj,codigo_representante:clienteLogado.representante,itens,total:itens.reduce((s,i)=>s+Math.round(i.precoFinal*i.qtd*100),0)/100})});
       if(!r.ok||!j.ok){
         if(['RASCUNHO_DESATUALIZADO','RASCUNHO_CONFLITO','RASCUNHO_REMOVIDO','PEDIDO_ENVIADO'].includes(j.codigo))rascunhoBloqueado=true;
         throw Error(j.erro||'Salvamento nao confirmado.');
       }
-      confirmarGravacaoRascunho(j,assinaturaEnviada);
+      confirmarGravacaoRascunho(j,assinaturaEnviada,estruturaEnviada);
       if(j.precos)aplicarCotacaoCarrinho(j.precos);
-      if(painelHead)painelHead.textContent='Seu Pedido (salvo)';
+      if(painelHead)painelHead.textContent='Seu Pedido';
       return true;
     }catch(e){
+      falhaSalvamentoRascunho=true;
       guardarCopiaRascunho();
-      if(painelHead)painelHead.textContent=rascunhoBloqueado?'Seu Pedido (confira Meus Pedidos; copia local preservada)':'Seu Pedido (salvamento pendente; itens preservados neste navegador)';
+      if(painelHead)painelHead.textContent='Seu Pedido';
       console.warn('Rascunho pendente:',e.message);
       return false;
     }finally{
       isAutosaving=false;
+      atualizarEstadoSalvamento();
       if(!rascunhoBloqueado&&assinaturaRascunho()!==assinaturaRascunhoSalva){clearTimeout(timerAutosave);timerAutosave=setTimeout(()=>{void autosaveCarrinho();},5000);}
     }
   });
