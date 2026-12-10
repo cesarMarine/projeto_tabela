@@ -2350,6 +2350,9 @@ app.get('/api/admin/metricas-pedidos', async (req, res) => {
         total: p.total,
         status: p.status,
         data_criacao: p.data_criacao,
+        // The existing save RPC refreshes this timestamp on draft saves and submission.
+        ultima_alteracao: p.data_criacao,
+        data_envio: String(p.status||'').trim().toUpperCase()==='ENVIADO' ? p.data_criacao : null,
         cnpj_cliente: p.cnpj_cliente,
         codigo_representante: p.codigo_representante,
         nome_vendedor: nomesVendedores.get(String(p.codigo_representante)) || '',

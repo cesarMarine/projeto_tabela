@@ -90,6 +90,20 @@
   @media(max-width:480px) { .resumo-dia strong { font-size:1.15rem; } .resumo-dia div { padding:12px; } }
 .resumo-principal .kpi-card{padding:16px}.resumo-principal .value{font-size:1.45rem;overflow-wrap:anywhere}.kpi-card small{display:block;margin-top:8px;color:#64748b;font-size:.72rem;line-height:1.5}
 .dispositivos-resumo{background:white;border:1px solid #e2e8f0;border-radius:12px;padding:18px;margin-bottom:24px}.dispositivos-resumo h2{font-size:1rem;margin-bottom:6px}.dispositivos-contadores{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:14px}.dispositivos-contadores div{padding:12px;background:#f8fafc;border-radius:8px;display:grid;gap:6px}.dispositivos-contadores span{font-size:.8rem;color:#475569}.dispositivos-contadores strong{font-size:1.3rem;color:#003366}.dispositivos-contadores small{font-size:.7rem;color:#64748b}@media(max-width:600px){.dispositivos-contadores{grid-template-columns:repeat(2,minmax(0,1fr))}.resumo-principal{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+
+  button.kpi-card{text-align:left;border:1px solid #e2e8f0;border-top-width:4px;cursor:pointer;color:inherit;transition:box-shadow .15s}
+  button.kpi-card:hover,button.kpi-card:focus-visible{box-shadow:0 3px 15px #00336622;outline:2px solid #93c5fd;outline-offset:2px}
+  .resumo-principal{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}.resumo-principal .value{font-size:1.35rem}
+  .filtros-principais{background:white;border:1px solid #e2e8f0;border-radius:10px;padding:14px;margin-bottom:16px}
+  .filtros-dia select{padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;background:white;font:inherit;min-height:42px;color:#0f172a}
+  .ultima-movimentacao{font-size:.88rem;line-height:1.8;color:#334155}.ultima-movimentacao strong{color:#003366}.ultima-movimentacao .valor{font-size:1.15rem;font-weight:800}
+  .tabela-mini th{padding:10px;background:#f1f5f9;white-space:nowrap}.tabela-mini td{padding:11px 10px}.tabela-mini td:not(:first-child){font-variant-numeric:tabular-nums}
+  .tabela-vendedores{min-width:1050px}.tabela-vendedores th,.tabela-vendedores td{text-align:right}.tabela-vendedores th:first-child,.tabela-vendedores td:first-child{text-align:left}
+  .linha-total{font-weight:800;background:#eaf2f8}.botao-periodo{border:0;background:transparent;color:#075596;font:inherit;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+  .nota-metodologia{padding:14px;border-left:3px solid #f59e0b;background:#fffbeb;border-radius:5px}
+  #detalhesPedidos{scroll-margin-top:90px}
+  @media(max-width:1050px){.resumo-principal{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  @media(max-width:600px){.resumo-principal{grid-template-columns:repeat(2,minmax(0,1fr))}.ultimas-movimentacoes{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -120,157 +134,60 @@
       <div><h1>Painel de pedidos</h1><p id="atualizacaoMetricas" class="texto-apoio" role="status"></p></div>
       <button type="button" class="btn-atualizar" onclick="carregarMetricas()">↻ Atualizar dados</button>
     </div>
-    <h2 class="secao-titulo" style="margin-top:0;">Resumo comercial</h2>
-    <p class="texto-apoio" style="margin-bottom:14px;">Totais desde o início dos registros. Clientes são identificados por CNPJ; os acessos abaixo são entradas registradas, não visitantes anônimos.</p>
-    <div class="kpi-grid resumo-principal">
-      <div class="kpi-card laranja"><h3>Clientes que acessaram</h3><div class="value" id="kpiLogins">0</div><small>CNPJs distintos</small></div>
-      <div class="kpi-card verde"><h3>Valor dos pedidos enviados</h3><div class="value" id="kpiFaturamento">R$ 0,00</div><small>Pedidos enviados, não faturamento fiscal</small></div>
-      <div class="kpi-card rascunho"><h3>Clientes com rascunho</h3><div class="value" id="kpiClientesRascunhos">0</div><small>CNPJs com pedido em aberto</small></div>
-      <div class="kpi-card rascunho"><h3>Valor em rascunhos</h3><div class="value" id="kpiValorRascunhos">R$ 0,00</div><small>Soma dos rascunhos em aberto</small></div>
-      <div class="kpi-card roxo"><h3>Acessos registrados</h3><div class="value" id="kpiAcessosTotal">0</div><small>Inclui retornos do mesmo cliente</small></div>
+    <div class="filtros-dia filtros-principais">
+      <label>Dia de referência<input type="date" id="dataPedidosDia" onchange="atualizarPainelMetricas()"></label>
+      <label>Mês de referência<input type="month" id="mesMetricas" onchange="atualizarPainelMetricas()"></label>
+      <p class="texto-apoio">Dia completo: 00:00 até 23:59:59 · Horário de Brasília. Valores de pedidos, não faturamento fiscal.</p>
     </div>
-    <section class="dispositivos-resumo" aria-labelledby="tituloDispositivos">
-      <div><h2 id="tituloDispositivos">De onde os clientes acessam</h2><p class="texto-apoio">Últimos 30 dias · Classificação aproximada pelo navegador. Registros antigos podem não ter dispositivo.</p></div>
-      <div id="resumoDispositivos" class="dispositivos-contadores" aria-live="polite">Carregando...</div>
+    <div class="kpi-grid resumo-principal">
+      <button class="kpi-card verde" onclick="abrirListaMetricas('ENVIADO','dia')"><h3>Enviados no dia</h3><div class="value" id="valorPedidosDia">—</div><small><span id="qtdPedidosDia">0</span> pedidos · clique para ver</small></button>
+      <button class="kpi-card verde" onclick="abrirListaMetricas('ENVIADO','mes')"><h3>Enviados no mês</h3><div class="value" id="valorPedidosMes">—</div><small><span id="qtdPedidosMes">0</span> pedidos · clique para ver</small></button>
+      <button class="kpi-card rascunho" onclick="abrirListaMetricas('RASCUNHO','dia')"><h3>Rascunhos alterados no dia</h3><div class="value" id="valorRascunhosDia">—</div><small><span id="qtdRascunhosDia">0</span> ainda abertos · clique para ver</small></button>
+      <button class="kpi-card rascunho" onclick="abrirListaMetricas('RASCUNHO','mes')"><h3>Rascunhos alterados no mês</h3><div class="value" id="valorRascunhosMes">—</div><small><span id="qtdRascunhosMes">0</span> ainda abertos · clique para ver</small></button>
+      <button class="kpi-card roxo" onclick="abrirListaMetricas('RASCUNHO','todos')"><h3>Todos os rascunhos abertos</h3><div class="value" id="valorRascunhosTotal">—</div><small><span id="qtdRascunhosTotal">0</span> rascunhos · <span id="clientesRascunhosTotal">0</span> clientes</small></button>
+    </div>
+    <div class="listas-grid ultimas-movimentacoes">
+      <section class="lista-card"><h3>Último pedido enviado</h3><div id="ultimoEnviado" class="ultima-movimentacao">Carregando...</div></section>
+      <section class="lista-card"><h3>Último rascunho alterado</h3><div id="ultimoRascunho" class="ultima-movimentacao">Carregando...</div></section>
+    </div>
+    <section class="lista-card" style="margin:20px 0;">
+      <h3>Resultado por vendedor · dia e mês selecionados</h3>
+      <div class="tabela-scroll"><table class="tabela-mini tabela-vendedores">
+        <thead><tr><th rowspan="2">Vendedor</th><th colspan="4" id="tituloVendedoresDia">Dia</th><th colspan="4" id="tituloVendedoresMes">Mês</th></tr><tr><th>Enviados</th><th>Valor enviado</th><th>Rascunhos</th><th>Valor aberto</th><th>Enviados</th><th>Valor enviado</th><th>Rascunhos</th><th>Valor aberto</th></tr></thead>
+        <tbody id="listaVendedores"><tr><td colspan="9">Carregando...</td></tr></tbody>
+      </table></div>
     </section>
     <section class="chart-card pedidos-periodo" aria-labelledby="tituloPedidosPeriodo">
-      <h3 id="tituloPedidosPeriodo">Pedidos recebidos por dia</h3>
-      <p class="texto-apoio">Valor e quantidade de pedidos enviados na tabela, por data registrada em horário de Brasília. Dias sem pedidos aparecem com zero.</p>
-      <div class="filtros-dia">
-        <label>De<input type="date" id="inicioPedidosPeriodo" onchange="renderizarPedidosPeriodo()"></label>
-        <label>Até<input type="date" id="fimPedidosPeriodo" onchange="renderizarPedidosPeriodo()"></label>
-      </div>
+      <h3 id="tituloPedidosPeriodo">Soma diária de pedidos e rascunhos</h3>
+      <div class="filtros-dia"><label>De<input type="date" id="inicioPedidosPeriodo" onchange="renderizarPedidosPeriodo()"></label><label>Até<input type="date" id="fimPedidosPeriodo" onchange="renderizarPedidosPeriodo()"></label></div>
       <p id="erroPedidosPeriodo" class="erro-periodo" role="alert"></p>
-      <div class="resumo-dia">
-        <div>Valor recebido em pedidos no período<strong id="valorPedidosPeriodo">R$ 0,00</strong></div>
-        <div>Quantidade no período<strong id="qtdPedidosPeriodo">0</strong></div>
-      </div>
-      <div class="chart-container"><canvas id="graficoPedidosPeriodo" role="img" aria-label="Valor dos pedidos recebidos por dia. Os mesmos dados estão na tabela abaixo."></canvas></div>
-      <p class="texto-apoio" id="estadoPedidosPeriodo" role="status"></p>
-      <div class="tabela-scroll" style="max-height:300px; margin-top:14px;"><table class="tabela-mini">
-        <thead><tr><th>Dia</th><th>Pedidos recebidos</th><th>Valor recebido em pedidos</th></tr></thead>
-        <tbody id="listaPedidosPeriodo"><tr><td colspan="3">Carregando pedidos...</td></tr></tbody>
-      </table></div>
+      <div class="resumo-dia"><div>Enviados no intervalo<strong id="valorPedidosPeriodo">—</strong><small><span id="qtdPedidosPeriodo">0</span> pedidos</small></div><div>Rascunhos ainda abertos no intervalo<strong id="valorRascunhosPeriodo">—</strong><small><span id="qtdRascunhosPeriodo">0</span> pela última alteração</small></div></div>
+      <div class="chart-container"><canvas id="graficoPedidosPeriodo" role="img" aria-label="Valor enviado em pedidos por dia; consulte também a tabela abaixo."></canvas></div>
+      <p id="estadoPedidosPeriodo" class="texto-apoio" role="status"></p>
+      <div class="tabela-scroll" style="max-height:320px;"><table class="tabela-mini"><thead><tr><th>Dia</th><th>Enviados</th><th>Valor enviado</th><th>Rascunhos abertos</th><th>Valor aberto</th></tr></thead><tbody id="listaPedidosPeriodo"></tbody></table></div>
     </section>
-    <section class="lista-card pedidos-dia" aria-labelledby="tituloPedidosDia">
-      <h3 id="tituloPedidosDia">Pedidos do dia</h3>
+    <section class="lista-card metricas-extras" style="margin-bottom:20px;">
+      <h3>Totais por mês</h3><p class="texto-apoio">O mês atual inclui somente os dados recebidos até esta atualização. Clique no mês para consultar os pedidos.</p>
+      <div class="tabela-scroll" style="max-height:340px;"><table class="tabela-mini"><thead><tr><th>Mês</th><th>Enviados</th><th>Valor enviado</th><th>Rascunhos ainda abertos</th><th>Valor aberto</th></tr></thead><tbody id="listaTotaisMes"></tbody></table></div>
+    </section>
+    <section class="lista-card pedidos-dia" id="detalhesPedidos" aria-labelledby="tituloPedidosDia">
+      <h3 id="tituloPedidosDia">Pedidos e rascunhos · mais recentes primeiro</h3>
       <div class="filtros-dia">
-        <label>Data<input type="date" id="dataPedidosDia" onchange="renderizarPedidosDia()"></label>
-        <label class="busca-dia">Buscar cliente ou vendedor<input type="search" id="buscaPedidosDia" placeholder="Código, nome, CNPJ ou pedido" oninput="renderizarPedidosDia()"></label>
+        <label>Situação<select id="situacaoPedidosLista" onchange="renderizarPedidosDia()"><option value="todos">Enviados e rascunhos</option><option value="ENVIADO">Somente enviados</option><option value="RASCUNHO">Somente rascunhos</option></select></label>
+        <label>Consultar<select id="escopoPedidosLista" onchange="renderizarPedidosDia()"><option value="dia">Dia selecionado</option><option value="mes">Mês selecionado</option><option value="todos">Todas as datas</option></select></label>
+        <label class="busca-dia">Buscar cliente, vendedor ou pedido<input type="search" id="buscaPedidosDia" placeholder="Código, nome, CNPJ ou pedido" oninput="renderizarPedidosDia()"></label>
       </div>
-      <div class="resumo-dia">
-        <div>Pedidos enviados<strong id="valorPedidosDia">R$ 0,00</strong><small><span id="qtdPedidosDia">0</span> pedido(s)</small></div>
-        <div>Rascunhos<strong id="valorRascunhosDia">R$ 0,00</strong><small><span id="qtdRascunhosDia">0</span> rascunho(s)</small></div>
-      </div>
-      <div class="tabela-scroll"><table class="tabela-mini">
-        <thead><tr><th>Pedido / Hora</th><th>Cliente</th><th>Vendedor</th><th>UF</th><th>Situação</th><th>Valor</th></tr></thead>
-        <tbody id="listaPedidosDia"><tr><td colspan="6">Carregando pedidos...</td></tr></tbody>
-      </table></div>
+      <p id="estadoPedidosLista" class="texto-apoio" role="status"></p>
+      <div class="tabela-scroll"><table class="tabela-mini"><thead><tr><th>Pedido / última movimentação</th><th>Cliente</th><th>Vendedor</th><th>UF</th><th>Situação</th><th>Valor</th></tr></thead><tbody id="listaPedidosDia"></tbody></table></div>
     </section>
-    <section class="metricas-extras" aria-label="Demais indicadores">
-    <h2 class="secao-titulo">Totais acumulados</h2>
-    
-    <div class="kpi-grid">
-
-      <div class="kpi-card"><h3>Quantidade de pedidos enviados</h3><div class="value" id="kpiPedidos">0</div></div>
-      <div class="kpi-card azul"><h3>Ticket Médio</h3><div class="value" id="kpiTicket">R$ 0,00</div></div>
-      <div class="kpi-card rascunho"><h3>Rascunhos</h3><div class="value" id="kpiRascunhos">0</div></div>
-
-
-    </div>
-
-    <div class="charts-grid">
-      <div class="chart-card">
-        <h3>🏆 Faturamento por Vendedor</h3>
-        <div class="chart-container"><canvas id="graficoVendedores"></canvas></div>
-      </div>
-      <div class="chart-card">
-        <h3>📍 Vendas por Estado (UF)</h3>
-        <div class="chart-container"><canvas id="graficoUFs"></canvas></div>
-      </div>
-    </div>
-
-    <div class="charts-grid" style="grid-template-columns: 1fr; margin-bottom:24px;">
-      <div class="chart-card">
-        <h3>📈 Acessos por Dia (Últimos 7 Dias)</h3>
-        <div class="chart-container"><canvas id="graficoAcessos"></canvas></div>
-      </div>
-    </div>
-
-    <!-- NOVA SEÇÃO: INTELIGÊNCIA DE CARRINHO -->
-    <div class="listas-grid" style="margin-bottom:24px;">
-      <div class="lista-card">
-        <h3>🚨 Top 10 Produtos Abandonados (Removidos/Diminuídos)</h3>
-        <table class="tabela-mini">
-          <thead>
-            <tr>
-              <th>Produto</th>
-              <th>Vezes</th>
-            </tr>
-          </thead>
-          <tbody id="listaTopAbandonados">
-            <tr><td colspan="2" style="text-align:center; color:#94a3b8;">Carregando...</td></tr>
-          </tbody>
-        </table>
-      </div>
-      
-      <div class="lista-card">
-        <h3>⏱️ Tempo Médio de Montagem (Rascunho até Envio)</h3>
-        <table class="tabela-mini">
-          <thead>
-            <tr>
-              <th>Pedido / Cliente</th>
-              <th>Tempo de Montagem</th>
-            </tr>
-          </thead>
-          <tbody id="listaTempoPedidos">
-            <tr><td colspan="2" style="text-align:center; color:#94a3b8;">Carregando...</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="listas-grid">
-      <div class="lista-card">
-        <h3>🕒 Últimos Pedidos Recebidos</h3>
-        <table class="tabela-mini">
-          <thead><tr><th>ID</th><th>Cliente</th><th>UF</th><th>Valor</th></tr></thead>
-          <tbody id="listaUltimosPedidos"><tr><td colspan="4" style="text-align:center; color:#94a3b8;">Carregando...</td></tr></tbody>
-        </table>
-      </div>
-      <div class="lista-card">
-        <h3>⏳ Rascunhos em Aberto (Recentes)</h3>
-        <table class="tabela-mini">
-          <thead><tr><th>Cliente</th><th>Valor</th><th>Desde quando</th></tr></thead>
-          <tbody id="listaRascunhosRecentes"><tr><td colspan="3" style="text-align:center; color:#94a3b8;">Carregando...</td></tr></tbody>
-        </table>
-      </div>
-      <div class="lista-card">
-        <h3>👀 Radar de Clientes (Últimos Logins)</h3>
-        <table class="tabela-mini">
-          <thead><tr><th>Cliente / CNPJ</th><th>UF</th><th>Dispositivo</th><th>Data e hora</th></tr></thead>
-          <tbody id="listaUltimosLogins"><tr><td colspan="3" style="text-align:center; color:#94a3b8;">Carregando...</td></tr></tbody>
-        </table>
-      </div>
-    </div>
-
-    </section>
+    <p class="texto-apoio nota-metodologia"><strong>Como ler os rascunhos:</strong> são os pedidos que continuam abertos agora, agrupados pelo dia da última gravação. Um rascunho aparece uma única vez; se foi alterado hoje, deixa de entrar no dia anterior. Isto não representa o saldo histórico de rascunhos existente no fim de cada dia. Não calculamos tempo de montagem, pois o pedido pode permanecer aberto durante vários dias.</p>
   </div>
 </div>
 
 <script>
-let chartVendedores = null;
-let chartUFs = null;
-let chartAcessos = null;
-let chartPedidosPeriodo = null;
-function redimensionarGraficosMetricas() {
-  requestAnimationFrame(() => {
-    [chartVendedores, chartUFs, chartAcessos, chartPedidosPeriodo].forEach(chart => { if (chart) chart.resize(); });
-  });
-}
 
-const fmtMoeda = v => (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
+let chartPedidosPeriodo = null, pedidosMetricasCache = [], carregandoMetricas = false;
+const fmtMoeda = v => (Number(v)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 function fazerLoginAdmin() {
   const user = document.getElementById('loginUser').value.trim();
   const pass = document.getElementById('loginPass').value.trim();
@@ -297,53 +214,12 @@ window.onload = () => {
   }
 }
 
-async function carregarMetricas() {
-  document.getElementById('atualizacaoMetricas').textContent = 'Atualizando dados...';
-  try {
-    const [resPedidos, resLogins, resIntencoes] = await Promise.all([
-      fetch('/api/admin/metricas-pedidos'),
-      fetch('/api/admin/metricas-logins'),
-      fetch('/api/admin/metricas-intencoes')
-    ]);
 
-    const dataPedidos = await resPedidos.json();
-    const dataLogins = await resLogins.json();
-    const dataIntencoes = await resIntencoes.json();
-
-    if (!dataPedidos.ok || !dataLogins.ok) throw new Error('Falha ao carregar dados');
-
-    const pedidos = dataPedidos.pedidos || [];
-    pedidosMetricasCache = pedidos;
-    if (!document.getElementById('dataPedidosDia').value) document.getElementById('dataPedidosDia').value = diaBrasilia(new Date());
-    renderizarPedidosDia();
-    inicializarPeriodoPedidos();
-    renderizarPedidosPeriodo();
-    const logins = dataLogins.logins || [];
-    const totalLogins = dataLogins.total_logins || 0;
-    const loginsHistorico = dataLogins.logins_historico || [];
-    const totalAcessos = dataLogins.total_acessos || 0;
-
-    renderizarDispositivos(dataLogins.dispositivos || {});
-    processarMetricas(pedidos, logins, totalLogins);
-    processarAcessos(loginsHistorico, totalAcessos); 
-    document.getElementById('atualizacaoMetricas').textContent = 'Atualizado em ' + new Date().toLocaleString('pt-BR', { timeZone:'America/Sao_Paulo' });
-    
-    if (dataIntencoes.ok && dataIntencoes.ranking) {
-      renderizarTopAbandonados(dataIntencoes.ranking);
-    }
-
-  } catch (e) {
-    document.getElementById('atualizacaoMetricas').textContent = 'Falha na atualização. Os dados anteriores podem estar desatualizados.';
-    console.error(e);
-    alert('Erro ao carregar métricas: ' + e.message);
-  }
-}
-
-let pedidosMetricasCache = [];
 function escaparMetrica(valor) {
   return String(valor ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 function dataMetrica(valor) {
+  if(valor===null||valor===undefined||valor==='')return new Date(NaN);
   if(typeof valor==='string' && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(valor) && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(valor))valor=valor.replace(' ','T')+'Z';
   return new Date(valor);
 }
@@ -372,6 +248,7 @@ function agruparPedidosPorDia(pedidos, inicio, fim) {
     return data;
   };
   const desde = validar(inicio), ate = validar(fim);
+  if ((ate-desde)/86400000 > 3660) throw new Error('Escolha um intervalo de até 10 anos.');
   if (desde > ate) throw new Error('A data inicial deve ser anterior ou igual à data final.');
   const dias = new Map();
   for (const data = new Date(desde); data <= ate; data.setUTCDate(data.getUTCDate() + 1)) {
@@ -388,274 +265,98 @@ function agruparPedidosPorDia(pedidos, inicio, fim) {
   }
   return [...dias.values()];
 }
-function renderizarPedidosPeriodo() {
-  const el = id => document.getElementById(id);
-  const erro = el('erroPedidosPeriodo'), estado = el('estadoPedidosPeriodo');
-  let dias;
+function statusMetrica(p) { return String(p.status||'').trim().toUpperCase(); }
+function instantePedidoMetrica(p) { return p.data_envio || p.ultima_alteracao || p.data_criacao; }
+function ordemMovimentacao(a,b) { return (dataMetrica(instantePedidoMetrica(b)).getTime()||0)-(dataMetrica(instantePedidoMetrica(a)).getTime()||0) || Number(b.id)-Number(a.id); }
+function centavosMetrica(v) { const n=Number(v); return Number.isFinite(n)?Math.sign(n)*Math.round((Math.abs(n)+Number.EPSILON)*100):0; }
+function totalizarMetricas(itens) { return {quantidade:itens.length,centavos:itens.reduce((s,p)=>s+centavosMetrica(p.total),0)}; }
+function moedaMetrica(centavos) { return 'R$ '+fmtMoeda(centavos/100); }
+function dataCurtaMetrica(dia) { return String(dia||'').split('-').reverse().join('/'); }
+function quandoMetrica(p) { const d=dataMetrica(instantePedidoMetrica(p)); return Number.isFinite(d.getTime())?d.toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}):'Data n\u00e3o informada'; }
+function resumoPainelMetricas(pedidos,dia,mes) {
+  const enviados=pedidos.filter(p=>statusMetrica(p)==='ENVIADO'),rascunhos=pedidos.filter(p=>statusMetrica(p)==='RASCUNHO');
+  const noDia=p=>diaBrasilia(instantePedidoMetrica(p))===dia,noMes=p=>diaBrasilia(instantePedidoMetrica(p)).slice(0,7)===mes;
+  return {enviadosDia:totalizarMetricas(enviados.filter(noDia)),enviadosMes:totalizarMetricas(enviados.filter(noMes)),rascunhosDia:totalizarMetricas(rascunhos.filter(noDia)),rascunhosMes:totalizarMetricas(rascunhos.filter(noMes)),rascunhosTotal:totalizarMetricas(rascunhos),clientesRascunhos:new Set(rascunhos.map(p=>String(p.cnpj_cliente||'').replace(/\D/g,'')).filter(Boolean)).size,ultimoEnviado:[...enviados].sort(ordemMovimentacao)[0]||null,ultimoRascunho:[...rascunhos].sort(ordemMovimentacao)[0]||null};
+}
+async function carregarMetricas() {
+  if(carregandoMetricas)return;carregandoMetricas=true;
+  const estado=document.getElementById('atualizacaoMetricas');estado.textContent='Atualizando dados...';
   try {
-    dias = agruparPedidosPorDia(pedidosMetricasCache, el('inicioPedidosPeriodo').value, el('fimPedidosPeriodo').value);
-  } catch (e) {
-    erro.textContent = e.message;
-    el('valorPedidosPeriodo').textContent = '—'; el('qtdPedidosPeriodo').textContent = '—';
-    el('listaPedidosPeriodo').innerHTML = '<tr><td colspan="3">Ajuste as datas para consultar o período.</td></tr>';
-    estado.textContent = '';
-    if (chartPedidosPeriodo) { chartPedidosPeriodo.destroy(); chartPedidosPeriodo = null; }
-    return;
+    const resposta=await fetch('/api/admin/metricas-pedidos');const dados=await resposta.json();
+    if(!resposta.ok||!dados.ok)throw new Error('N\u00e3o foi poss\u00edvel consultar os pedidos.');
+    pedidosMetricasCache=dados.pedidos||[];
+    if(!document.getElementById('dataPedidosDia').value)document.getElementById('dataPedidosDia').value=diaBrasilia(new Date());
+    if(!document.getElementById('mesMetricas').value)document.getElementById('mesMetricas').value=diaBrasilia(new Date()).slice(0,7);
+    inicializarPeriodoPedidos();atualizarPainelMetricas();renderizarPedidosPeriodo();
+    estado.textContent='Atualizado em '+new Date().toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'});
+  } catch(e) {estado.textContent='Falha na consulta. Os dados anteriores foram preservados; tente atualizar novamente.';console.error(e);}
+  finally {carregandoMetricas=false;}
+}
+function atualizarPainelMetricas() {
+  const el=id=>document.getElementById(id),dia=el('dataPedidosDia').value,mes=el('mesMetricas').value;
+  const r=resumoPainelMetricas(pedidosMetricasCache,dia,mes);
+  for(const [chave,sufixo] of [['enviadosDia','PedidosDia'],['enviadosMes','PedidosMes'],['rascunhosDia','RascunhosDia'],['rascunhosMes','RascunhosMes'],['rascunhosTotal','RascunhosTotal']]) {el('valor'+sufixo).textContent=moedaMetrica(r[chave].centavos);el('qtd'+sufixo).textContent=r[chave].quantidade;}
+  el('clientesRascunhosTotal').textContent=r.clientesRascunhos;
+  for(const [chave,id] of [['ultimoEnviado','ultimoEnviado'],['ultimoRascunho','ultimoRascunho']]){
+    const p=r[chave];el(id).innerHTML=p?`<strong>#${escaparMetrica(p.id)} \u00b7 ${escaparMetrica(p.nome_cliente||p.razao_social||'Cliente')}</strong><br>${escaparMetrica(p.nome_vendedor||'Vendedor n\u00e3o informado')}<br>${escaparMetrica(quandoMetrica(p))}<br><span class="valor">${moedaMetrica(centavosMetrica(p.total))}</span>`:'Nenhum registro nesta situa\u00e7\u00e3o.';
   }
-  erro.textContent = '';
-  const quantidade = dias.reduce((s, d) => s + d.quantidade, 0);
-  const centavos = dias.reduce((s, d) => s + d.centavos, 0);
-  el('valorPedidosPeriodo').textContent = 'R$ ' + fmtMoeda(centavos / 100);
-  el('qtdPedidosPeriodo').textContent = quantidade;
-  estado.textContent = quantidade ? `${dias.length} dia(s) no intervalo. Valores diários detalhados abaixo.` : 'Nenhum pedido enviado neste intervalo.';
-  const dataCurta = dia => dia.split('-').reverse().join('/');
-  el('listaPedidosPeriodo').innerHTML = dias.map(d => `<tr><td>${dataCurta(d.dia)}</td><td>${d.quantidade}</td><td>R$ ${fmtMoeda(d.centavos / 100)}</td></tr>`).join('');
-  if (typeof Chart === 'undefined') { estado.textContent += ' Gráfico indisponível; consulte os valores na tabela.'; return; }
-  const labels = dias.map(d => dataCurta(d.dia)), valores = dias.map(d => d.centavos / 100);
-  if (chartPedidosPeriodo) {
-    chartPedidosPeriodo.data.labels = labels;
-    chartPedidosPeriodo.data.datasets[0].data = valores;
-    chartPedidosPeriodo.update();
-    return;
+  renderizarVendedoresMetricas(dia,mes);renderizarTotaisMes();renderizarPedidosDia();
+}
+function agruparVendedoresMetricas(pedidos,dia,mes) {
+  const vendedores=new Map();
+  for(const p of pedidos){const status=statusMetrica(p);if(!['ENVIADO','RASCUNHO'].includes(status))continue;
+    const data=diaBrasilia(instantePedidoMetrica(p));if(data!==dia&&data.slice(0,7)!==mes)continue;
+    const chave=String(p.codigo_representante||'sem-vendedor');if(!vendedores.has(chave))vendedores.set(chave,{codigo:chave,nome:p.nome_vendedor||'Sem vendedor',diaEnviados:0,diaValor:0,diaRascunhos:0,diaAberto:0,mesEnviados:0,mesValor:0,mesRascunhos:0,mesAberto:0});
+    const v=vendedores.get(chave),valor=centavosMetrica(p.total);
+    for(const prefixo of [data===dia?'dia':null,data.slice(0,7)===mes?'mes':null].filter(Boolean)){if(status==='ENVIADO'){v[prefixo+'Enviados']++;v[prefixo+'Valor']+=valor;}else{v[prefixo+'Rascunhos']++;v[prefixo+'Aberto']+=valor;}}
   }
-  chartPedidosPeriodo = new Chart(el('graficoPedidosPeriodo').getContext('2d'), {
-    type: 'line',
-    data: { labels, datasets: [{ label: 'Valor recebido em pedidos (R$)', data: valores,
-      borderColor: '#0d3b66', backgroundColor: 'rgba(13,59,102,.08)', borderWidth: 2,
-      fill: true, tension: 0, pointRadius: dias.length <= 60 ? 3 : 0, pointHitRadius: 12 }] },
-    options: { responsive: true, maintainAspectRatio: false,
-      interaction: { intersect: false, mode: 'index' },
-      plugins: { legend: { display: false }, tooltip: { callbacks: {
-        label: contexto => 'Valor: R$ ' + fmtMoeda(contexto.parsed.y)
-      } } },
-      scales: { x: { ticks: { maxTicksLimit: 12 } }, y: { beginAtZero: true, ticks: { callback: v => 'R$ ' + fmtMoeda(v) } } }
-    }
-  });
+  return [...vendedores.values()].sort((a,b)=>b.mesValor-a.mesValor||b.diaValor-a.diaValor||a.nome.localeCompare(b.nome,'pt-BR'));
+}
+function renderizarVendedoresMetricas(dia,mes) {
+  document.getElementById('tituloVendedoresDia').textContent='Dia '+dataCurtaMetrica(dia);document.getElementById('tituloVendedoresMes').textContent='M\u00eas '+mes.split('-').reverse().join('/');
+  const linhas=agruparVendedoresMetricas(pedidosMetricasCache,dia,mes),soma=Object.fromEntries(['diaEnviados','diaValor','diaRascunhos','diaAberto','mesEnviados','mesValor','mesRascunhos','mesAberto'].map(k=>[k,linhas.reduce((s,v)=>s+v[k],0)]));
+  const valores=v=>`<td>${v.diaEnviados}</td><td>${moedaMetrica(v.diaValor)}</td><td>${v.diaRascunhos}</td><td>${moedaMetrica(v.diaAberto)}</td><td>${v.mesEnviados}</td><td>${moedaMetrica(v.mesValor)}</td><td>${v.mesRascunhos}</td><td>${moedaMetrica(v.mesAberto)}</td>`;
+  document.getElementById('listaVendedores').innerHTML=linhas.length?linhas.map(v=>`<tr><td><strong>${escaparMetrica(v.nome)}</strong><br><small>${escaparMetrica(v.codigo)}</small></td>${valores(v)}</tr>`).join('')+`<tr class="linha-total"><td>Total</td>${valores(soma)}</tr>`:'<tr><td colspan="9">Nenhuma movimenta\u00e7\u00e3o no dia ou m\u00eas selecionados.</td></tr>';
+}
+function agruparRascunhosPorDia(pedidos,inicio,fim) {
+  return agruparPedidosPorDia(pedidos.filter(p=>statusMetrica(p)==='RASCUNHO').map(p=>({...p,status:'ENVIADO',data_criacao:instantePedidoMetrica(p)})),inicio,fim);
+}
+function renderizarPedidosPeriodo() {
+  const el=id=>document.getElementById(id),erro=el('erroPedidosPeriodo'),estado=el('estadoPedidosPeriodo');let dias,rascunhos;
+  try{dias=agruparPedidosPorDia(pedidosMetricasCache,el('inicioPedidosPeriodo').value,el('fimPedidosPeriodo').value);rascunhos=agruparRascunhosPorDia(pedidosMetricasCache,el('inicioPedidosPeriodo').value,el('fimPedidosPeriodo').value);}
+  catch(e){erro.textContent=e.message;for(const id of ['valorPedidosPeriodo','qtdPedidosPeriodo','valorRascunhosPeriodo','qtdRascunhosPeriodo'])el(id).textContent='\u2014';el('listaPedidosPeriodo').innerHTML='<tr><td colspan="5">Ajuste as datas para consultar o per\u00edodo.</td></tr>';estado.textContent='';if(chartPedidosPeriodo){chartPedidosPeriodo.destroy();chartPedidosPeriodo=null;}return;}
+  erro.textContent='';const quantidade=dias.reduce((s,d)=>s+d.quantidade,0),centavos=dias.reduce((s,d)=>s+d.centavos,0);
+  el('valorPedidosPeriodo').textContent=moedaMetrica(centavos);el('qtdPedidosPeriodo').textContent=quantidade;
+  el('valorRascunhosPeriodo').textContent=moedaMetrica(rascunhos.reduce((s,d)=>s+d.centavos,0));el('qtdRascunhosPeriodo').textContent=rascunhos.reduce((s,d)=>s+d.quantidade,0);
+  estado.textContent=dias.length+' dia(s) no intervalo. Rascunhos s\u00e3o os que ainda est\u00e3o abertos, pela \u00faltima grava\u00e7\u00e3o.';
+  el('listaPedidosPeriodo').innerHTML=dias.map((d,i)=>`<tr><td><button class="botao-periodo" onclick="selecionarDiaMetrica('${d.dia}')">${dataCurtaMetrica(d.dia)}</button></td><td>${d.quantidade}</td><td>${moedaMetrica(d.centavos)}</td><td>${rascunhos[i].quantidade}</td><td>${moedaMetrica(rascunhos[i].centavos)}</td></tr>`).join('');
+  if(typeof Chart==='undefined'){estado.textContent+=' Gr\u00e1fico indispon\u00edvel; consulte a tabela.';return;}
+  const labels=dias.map(d=>dataCurtaMetrica(d.dia)),valores=dias.map(d=>d.centavos/100),abertos=rascunhos.map(d=>d.centavos/100);
+  if(chartPedidosPeriodo){chartPedidosPeriodo.data.labels=labels;chartPedidosPeriodo.data.datasets[0].data=valores;chartPedidosPeriodo.data.datasets[1].data=abertos;chartPedidosPeriodo.update();return;}
+  chartPedidosPeriodo=new Chart(el('graficoPedidosPeriodo').getContext('2d'),{type:'line',data:{labels,datasets:[{label:'Enviados (R$)',data:valores,borderColor:'#0d3b66',backgroundColor:'#0d3b6610',fill:true,tension:0,pointRadius:dias.length<=60?3:0},{label:'Rascunhos ainda abertos (R$)',data:abertos,borderColor:'#ea580c',backgroundColor:'transparent',tension:0,pointRadius:dias.length<=60?3:0}]},options:{responsive:true,maintainAspectRatio:false,interaction:{intersect:false,mode:'index'},plugins:{legend:{display:true}},scales:{y:{beginAtZero:true,ticks:{callback:v=>'R$ '+fmtMoeda(v)}}}}});
+}
+function renderizarTotaisMes() {
+  const meses=new Map(),selecionado=document.getElementById('mesMetricas').value;
+  const vazio=mes=>({mes,enviados:0,valor:0,rascunhos:0,aberto:0});if(/^\d{4}-\d{2}$/.test(selecionado))meses.set(selecionado,vazio(selecionado));
+  for(const p of pedidosMetricasCache){const s=statusMetrica(p),mes=diaBrasilia(instantePedidoMetrica(p)).slice(0,7);if(!mes||!['ENVIADO','RASCUNHO'].includes(s))continue;if(!meses.has(mes))meses.set(mes,vazio(mes));const m=meses.get(mes);if(s==='ENVIADO'){m.enviados++;m.valor+=centavosMetrica(p.total);}else{m.rascunhos++;m.aberto+=centavosMetrica(p.total);}}
+  document.getElementById('listaTotaisMes').innerHTML=[...meses.values()].sort((a,b)=>b.mes.localeCompare(a.mes)).map(m=>`<tr><td><button class="botao-periodo" onclick="selecionarMesMetrica('${m.mes}')">${m.mes.split('-').reverse().join('/')}</button></td><td>${m.enviados}</td><td>${moedaMetrica(m.valor)}</td><td>${m.rascunhos}</td><td>${moedaMetrica(m.aberto)}</td></tr>`).join('');
+}
+function abrirListaMetricas(situacao,escopo) {
+  document.getElementById('situacaoPedidosLista').value=situacao;document.getElementById('escopoPedidosLista').value=escopo;document.getElementById('buscaPedidosDia').value='';renderizarPedidosDia();document.getElementById('detalhesPedidos').scrollIntoView?.({behavior:'smooth',block:'start'});
+}
+function selecionarDiaMetrica(dia) { document.getElementById('dataPedidosDia').value=dia;atualizarPainelMetricas();abrirListaMetricas('todos','dia'); }
+function selecionarMesMetrica(mes) { document.getElementById('mesMetricas').value=mes;atualizarPainelMetricas();abrirListaMetricas('todos','mes'); }
+function pedidosFiltradosMetricas(pedidos,{dia,mes,escopo='dia',situacao='todos',busca=''}) {
+  const normalizar=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),termo=normalizar(busca.trim());
+  return pedidos.filter(p=>{const s=statusMetrica(p),d=diaBrasilia(instantePedidoMetrica(p));return ['ENVIADO','RASCUNHO'].includes(s)&&(situacao==='todos'||s===situacao)&&(escopo==='todos'||escopo==='mes'&&d.slice(0,7)===mes||escopo==='dia'&&d===dia)&&(!termo||normalizar([p.id,p.codigo_cliente,p.nome_cliente,p.razao_social,p.cnpj_cliente,p.codigo_representante,p.nome_vendedor].join(' ')).includes(termo));}).sort(ordemMovimentacao);
 }
 function renderizarPedidosDia() {
-  const dia = document.getElementById('dataPedidosDia').value;
-  const normalizar = texto => String(texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-  const busca = normalizar(document.getElementById('buscaPedidosDia').value.trim());
-  const pedidos = pedidosMetricasCache.filter(p => diaBrasilia(p.data_criacao) === dia &&
-    (!busca || normalizar([p.id,p.codigo_cliente,p.nome_cliente,p.razao_social,p.cnpj_cliente,p.codigo_representante,p.nome_vendedor].join(' ')).includes(busca)))
-    .sort((a,b) => dataMetrica(b.data_criacao)-dataMetrica(a.data_criacao));
-  const rascunho = p => (p.status || '').toUpperCase() === 'RASCUNHO';
-  const enviados = pedidos.filter(p => !rascunho(p));
-  const rascunhos = pedidos.filter(rascunho);
-  const soma = itens => itens.reduce((total,p) => total + (Number(p.total)||0),0);
-  document.getElementById('qtdPedidosDia').textContent = enviados.length;
-  document.getElementById('valorPedidosDia').textContent = `R$ ${fmtMoeda(soma(enviados))}`;
-  document.getElementById('qtdRascunhosDia').textContent = rascunhos.length;
-  document.getElementById('valorRascunhosDia').textContent = `R$ ${fmtMoeda(soma(rascunhos))}`;
-  document.getElementById('listaPedidosDia').innerHTML = pedidos.length ? pedidos.map(p => `<tr>
-    <td><strong>#${escaparMetrica(p.id)}</strong><small>${dataMetrica(p.data_criacao).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'})}</small></td>
-    <td><strong>${escaparMetrica(p.nome_cliente || p.razao_social || 'Cliente não localizado')}</strong><small>Cliente nº ${escaparMetrica(p.codigo_cliente || '—')} · ${escaparMetrica(p.cnpj_cliente || '')}</small></td>
-    <td>${escaparMetrica(p.nome_vendedor || 'Nome não disponível')}<small>Código: ${escaparMetrica(p.codigo_representante || '—')}</small></td>
-    <td>${escaparMetrica(p.uf || '—')}</td><td><span class="status-dia ${rascunho(p)?'rascunho':''}">${rascunho(p)?'Rascunho':'Enviado'}</span></td>
-    <td style="font-weight:800; white-space:nowrap;">R$ ${fmtMoeda(p.total)}</td></tr>`).join('') : '<tr><td colspan="6" style="text-align:center; padding:24px;">Nenhum pedido encontrado nesta data e busca.</td></tr>';
+  const el=id=>document.getElementById(id),pedidos=pedidosFiltradosMetricas(pedidosMetricasCache,{dia:el('dataPedidosDia').value,mes:el('mesMetricas').value,escopo:el('escopoPedidosLista').value||'dia',situacao:el('situacaoPedidosLista').value||'todos',busca:el('buscaPedidosDia').value||''});
+  const total=totalizarMetricas(pedidos);el('estadoPedidosLista').textContent=total.quantidade+' registro(s) \u00b7 '+moedaMetrica(total.centavos)+' \u00b7 mais recentes primeiro';
+  el('listaPedidosDia').innerHTML=pedidos.map(p=>`<tr><td><strong>#${escaparMetrica(p.id)}</strong><small>${escaparMetrica(quandoMetrica(p))}</small></td><td><strong>${escaparMetrica(p.nome_cliente||p.razao_social||'Cliente n\u00e3o localizado')}</strong><small>Cliente n\u00ba ${escaparMetrica(p.codigo_cliente||'\u2014')} \u00b7 ${escaparMetrica(p.cnpj_cliente||'')}</small></td><td>${escaparMetrica(p.nome_vendedor||'Nome n\u00e3o informado')}<small>${escaparMetrica(p.codigo_representante||'\u2014')}</small></td><td>${escaparMetrica(p.uf||'\u2014')}</td><td><span class="status-dia ${statusMetrica(p)==='RASCUNHO'?'rascunho':''}">${statusMetrica(p)==='RASCUNHO'?'Rascunho':'Enviado'}</span></td><td><strong>R$ ${fmtMoeda(p.total)}</strong></td></tr>`).join('')||'<tr><td colspan="6">Nenhum registro nos filtros selecionados.</td></tr>';
 }
+document.getElementById('loginPass')?.addEventListener('keypress',function(e){if(e.key==='Enter')fazerLoginAdmin();});
 
-function processarMetricas(pedidos, logins, totalLogins) {
-  let faturamento = 0;
-  const vendasPorVendedor = {};
-  const vendasPorUF = {};
-  
-  const finalizados = pedidos.filter(p => (p.status || '').toUpperCase() !== 'RASCUNHO');
-  const rascunhos = pedidos.filter(p => (p.status || '').toUpperCase() === 'RASCUNHO');
-
-  finalizados.forEach(p => {
-    const valor = Number(p.total) || 0;
-    const vendedor = p.nome_vendedor ? `${p.codigo_representante} - ${p.nome_vendedor}` : p.codigo_representante || 'Sem Vendedor';
-    const uf = p.uf || 'N/A';
-
-    faturamento += valor;
-    if (!vendasPorVendedor[vendedor]) vendasPorVendedor[vendedor] = 0;
-    vendasPorVendedor[vendedor] += valor;
-    if (!vendasPorUF[uf]) vendasPorUF[uf] = 0;
-    vendasPorUF[uf] += valor;
-  });
-
-  const totalPedidos = finalizados.length;
-  const ticketMedio = totalPedidos > 0 ? (faturamento / totalPedidos) : 0;
-
-  document.getElementById('kpiFaturamento').textContent = `R$ ${fmtMoeda(faturamento)}`;
-  document.getElementById('kpiPedidos').textContent = totalPedidos;
-  document.getElementById('kpiTicket').textContent = `R$ ${fmtMoeda(ticketMedio)}`;
-  document.getElementById('kpiLogins').textContent = totalLogins; 
-  document.getElementById('kpiRascunhos').textContent = rascunhos.length;
-  document.getElementById('kpiClientesRascunhos').textContent = new Set(rascunhos.map(p=>String(p.cnpj_cliente||'').replace(/\D/g,'')).filter(Boolean)).size;
-  document.getElementById('kpiValorRascunhos').textContent = `R$ ${fmtMoeda(rascunhos.reduce((s,p)=>s+(Number(p.total)||0),0))}`;
-
-  renderizarGraficoVendedores(vendasPorVendedor);
-  renderizarGraficoUFs(vendasPorUF);
-  renderizarUltimosPedidos(finalizados.slice(0, 10));
-  renderizarUltimosLogins(logins.slice(0, 10));
-  renderizarRascunhosRecentes(rascunhos.slice(0, 10));
-  renderizarTempoPedidos(finalizados.slice(0, 10)); // NOVO: Tempo de montagem
-}
-
-// NOVO: Ranking de abandono
-function renderizarTopAbandonados(ranking) {
-  const tbody = document.getElementById('listaTopAbandonados');
-  if (!ranking.length) {
-    tbody.innerHTML = '<tr><td colspan="2" style="text-align:center;">Nenhuma ação registrada ainda.</td></tr>';
-    return;
-  }
-  
-  tbody.innerHTML = ranking.map(r => `
-    <tr>
-      <td><strong>${r.descricao}</strong> <small style="color:#94a3b8;">(${r.codigo})</small></td>
-      <td style="text-align:center; font-weight:900; color:#ef4444;">${r.total}x</td>
-    </tr>
-  `).join('');
-}
-
-// NOVO: Tempo de Montagem
-function renderizarTempoPedidos(pedidos) {
-  const tbody = document.getElementById('listaTempoPedidos');
-  if (!pedidos.length) {
-    tbody.innerHTML = '<tr><td colspan="2" style="text-align:center;">Nenhum pedido recente.</td></tr>';
-    return;
-  }
-  
-  tbody.innerHTML = pedidos.map(p => {
-    const dataCriacao = dataMetrica(p.data_criacao);
-    const agora = new Date();
-    // Calcula diferença em horas (simulando que o pedido foi montado desde a criação do rascunho)
-    const diffHoras = Math.floor((agora - dataCriacao) / (1000 * 60 * 60));
-    
-    let tempoStr = '';
-    if (diffHoras < 1) tempoStr = 'Menos de 1h';
-    else if (diffHoras < 24) tempoStr = `${diffHoras} horas`;
-    else {
-      const dias = Math.floor(diffHoras / 24);
-      tempoStr = `${dias} dia(s)`;
-    }
-    
-    return `
-      <tr>
-        <td><strong>#${p.id} - ${p.nome_cliente || 'Cliente'}</strong></td>
-        <td style="font-weight:800; color:#8b5cf6; text-align:center;">${tempoStr}</td>
-      </tr>
-    `;
-  }).join('');
-}
-
-function processarAcessos(logins, totalAcessos) {
-  document.getElementById('kpiAcessosTotal').textContent = totalAcessos || 0;
-
-  const contagemPorDia = {};
-  const dias = [];
-  
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    const diaStr = d.toLocaleDateString('pt-BR', { timeZone:'America/Sao_Paulo', day: '2-digit', month: '2-digit' });
-    dias.push(diaStr);
-    contagemPorDia[diaStr] = 0;
-  }
-
-  logins.forEach(l => {
-    const dataAcesso = dataMetrica(l.data_login);
-    const diaStr = dataAcesso.toLocaleDateString('pt-BR', { timeZone:'America/Sao_Paulo', day: '2-digit', month: '2-digit' });
-    if (contagemPorDia[diaStr] !== undefined) contagemPorDia[diaStr]++;
-  });
-
-  if (chartAcessos) chartAcessos.destroy();
-  
-  const ctx = document.getElementById('graficoAcessos').getContext('2d');
-  chartAcessos = new Chart(ctx, {
-    type: 'line',
-    data: {
-      labels: dias,
-      datasets: [{
-        label: 'Acessos',
-        data: dias.map(d => contagemPorDia[d]),
-        borderColor: '#8b5cf6',
-        backgroundColor: 'rgba(139, 92, 246, 0.1)',
-        fill: true, tension: 0.4, pointRadius: 5, pointBackgroundColor: '#8b5cf6'
-      }]
-    },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
-  });
-}
-
-function renderizarGraficoVendedores(dados) {
-  const labels = Object.keys(dados); const valores = Object.values(dados);
-  if (chartVendedores) chartVendedores.destroy();
-  const ctx = document.getElementById('graficoVendedores').getContext('2d');
-  chartVendedores = new Chart(ctx, {
-    type: 'bar',
-    data: { labels: labels, datasets: [{ label: 'Faturamento (R$)', data: valores, backgroundColor: '#0d3b66', borderRadius: 6 }] },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { callback: v => 'R$ ' + v } } } }
-  });
-}
-
-function renderizarGraficoUFs(dados) {
-  const labels = Object.keys(dados); const valores = Object.values(dados);
-  if (chartUFs) chartUFs.destroy();
-  const ctx = document.getElementById('graficoUFs').getContext('2d');
-  chartUFs = new Chart(ctx, {
-    type: 'doughnut',
-    data: { labels: labels, datasets: [{ data: valores, backgroundColor: ['#0d3b66', '#2563eb', '#38bdf8', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'], borderWidth: 0 }] },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right' } } }
-  });
-}
-
-function renderizarUltimosPedidos(pedidos) {
-  const tbody = document.getElementById('listaUltimosPedidos');
-  if (!pedidos.length) { tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;">Nenhum pedido recente.</td></tr>'; return; }
-  tbody.innerHTML = pedidos.map(p => `
-    <tr>
-      <td><strong>#${p.id}</strong></td>
-      <td>${p.nome_cliente || p.razao_social || 'Cliente'}</td>
-      <td><span class="badge-uf">${p.uf || '—'}</span></td>
-      <td style="font-weight:800; color:#10b981;">R$ ${fmtMoeda(p.total)}</td>
-    </tr>
-  `).join('');
-}
-
-function renderizarRascunhosRecentes(rascunhos) {
-  const tbody = document.getElementById('listaRascunhosRecentes');
-  if (!rascunhos.length) { tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;">Nenhum rascunho em aberto.</td></tr>'; return; }
-  tbody.innerHTML = rascunhos.map(p => {
-    const dataCriacao = dataMetrica(p.data_criacao); const hoje = new Date();
-    const diffHoras = Math.floor((hoje - dataCriacao) / (1000 * 60 * 60));
-    let tempoStr = '';
-    if (diffHoras < 1) tempoStr = 'Agora há pouco';
-    else if (diffHoras < 24) tempoStr = `Há ${diffHoras}h`;
-    else { const diffDias = Math.floor(diffHoras / 24); tempoStr = `Há ${diffDias}d`; }
-    return `
-      <tr>
-        <td><strong>${p.nome_cliente || p.razao_social || 'Cliente'}</strong></td>
-        <td style="font-weight:800; color:#f97316;">R$ ${fmtMoeda(p.total)}</td>
-        <td style="font-size:0.75rem; color:#64748b;">${tempoStr}</td>
-      </tr>`;
-  }).join('');
-}
-
-function renderizarDispositivos(dispositivos) {
-  const nomes={celular:'📱 Celular',computador:'💻 Computador',tablet:'Tablet',nao_identificado:'Não identificado'};
-  const total=Object.values(dispositivos).reduce((s,v)=>s+Number(v||0),0);
-  document.getElementById('resumoDispositivos').innerHTML=Object.entries(nomes).map(([tipo,nome])=>{
-    const qtd=Number(dispositivos[tipo])||0;
-    return `<div><span>${nome}</span><strong>${qtd}</strong><small>${total?Math.round(qtd/total*100):0}% dos acessos</small></div>`;
-  }).join('');
-}
-function renderizarUltimosLogins(logins) {
-  const tbody = document.getElementById('listaUltimosLogins');
-  const nomes={celular:'📱 Celular',computador:'💻 Computador',tablet:'Tablet',nao_identificado:'Não identificado'};
-  if (!logins.length) { tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;">Nenhum acesso recente.</td></tr>'; return; }
-  tbody.innerHTML = logins.map(l => {
-    const data=dataMetrica(l.data_login);
-    const quando=Number.isFinite(data.getTime())?data.toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}):'—';
-    return `<tr><td><strong>${escaparMetrica(l.nome_cliente || l.cnpj)}</strong><small style="display:block;">${escaparMetrica(l.cnpj)}</small></td><td>${escaparMetrica(l.uf||'—')}</td><td>${nomes[l.dispositivo]||nomes.nao_identificado}</td><td>${escaparMetrica(quando)}</td></tr>`;
-  }).join('');
-}
-
-document.getElementById('loginPass')?.addEventListener('keypress', function(e) {
-  if (e.key === 'Enter') fazerLoginAdmin();
-});
 </script>
 </body>
 </html>
