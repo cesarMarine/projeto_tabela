@@ -358,7 +358,7 @@ function filtrosClientesMarine(query,agora=new Date()){
 async function listarClientesMarine(filtros,tamanho=100){
   const {pagina,busca,periodo,email,frequencia,ordem,minimo,maximo,hoje,movimento,evolucao,abc,vendedor}=filtros;
     return cacheConsultas.obter('marketing:clientes:'+tamanho+':'+JSON.stringify(filtros),300000,async()=>{
-      let consulta=supabase.from('clientes_marine_marketing').select('cnpj,nome,email,frequencia_meses,ticket_medio,ultima_compra,importado_em,historico_disponivel,historico_inicio,historico_fim,historico_mensal,evolucao_status,evolucao_percentual,codigos_cliente,grupo_clientes,classe_abc,faturamento_periodo,vendedores_responsaveis,vendedores_texto',{count:'exact'}).eq('ativo',true);
+      let consulta=supabase.from('clientes_marine_marketing').select('cnpj,nome,email,frequencia_meses,ticket_medio,ultima_compra,importado_em,historico_disponivel,historico_inicio,historico_fim,historico_mensal,evolucao_status,evolucao_percentual,codigos_cliente,grupo_clientes,cliente_individual,classe_abc,faturamento_periodo,vendedores_responsaveis,vendedores_texto',{count:'exact'}).eq('ativo',true);
       if(busca)consulta=consulta.or(`nome.ilike.%${busca}%,email.ilike.%${busca}%`+(/^\d+$/.test(busca)?`,codigos_cliente.cs.["${busca}"]`:''));
       if(abc&&abc!=='todas')consulta=consulta.eq('classe_abc',abc);
       if(vendedor)consulta=consulta.ilike('vendedores_texto','%'+vendedor+'%');
@@ -379,7 +379,7 @@ async function listarClientesMarine(filtros,tamanho=100){
       else if(ordem==='frequencia')consulta=consulta.order('frequencia_meses',{ascending:true,nullsFirst:false});
       const {data,error,count}=await consulta.order('nome').order('cnpj').range((pagina-1)*tamanho,pagina*tamanho-1);
       if(error)throw error;
-      return {clientes:(data||[]).map(c=>{const perfil=perfilClientesMarine(c);const {historico_mensal,ticket_medio,faturamento_periodo,...resumo}=c;return {...resumo,perfil_compra:perfil};}),total:count||0,pagina,por_pagina:tamanho,atualizado_em:data?.[0]?.importado_em||null,data_referencia:hoje};
+      return {clientes:(data||[]).map(c=>{const perfil=perfilClientesMarine(c);const {historico_mensal,ticket_medio,faturamento_periodo,cliente_individual,...resumo}=c;return {...resumo,vinculo_revisao:cliente_individual?.vinculo_revisao||'',perfil_compra:perfil};}),total:count||0,pagina,por_pagina:tamanho,atualizado_em:data?.[0]?.importado_em||null,data_referencia:hoje};
     });
 }
 app.get('/api/clientes-marine/dados',async(req,res)=>{
@@ -408,7 +408,7 @@ app.get('/api/clientes-marine/excel',async(req,res)=>{
     const estados={crescimento:'Crescimento',queda:'Queda',estavel:'Estável',retomada:'Comprou neste período',sem_movimento:'Sem compras nos períodos',sem_base:'Base insuficiente',sem_historico:'Importar histórico'};
     const serial=v=>v?Math.round((Date.parse(String(v).slice(0,10)+'T00:00:00Z')-Date.UTC(1899,11,30))/86400000):null;
     titulos.push('CODIGOS DO CLIENTE','ABRANGENCIA DO RESULTADO','CLASSE ABC','VENDEDOR RESPONSAVEL');
-    const ws=XLSX.utils.aoa_to_sheet([titulos,...clientes.map(c=>[c.nome,c.email,c.frequencia_meses,serial(c.ultima_compra),estados[c.evolucao_status]||estados.sem_historico,c.evolucao_percentual??null,c.perfil_compra.perfil_nome,c.perfil_compra.situacao_nome,serial(c.historico_fim),(c.codigos_cliente||[]).join(', '),c.grupo_clientes?.length>1?'Grupo de '+c.grupo_clientes.length+' empresas: '+c.grupo_clientes.flatMap(m=>m.codigos).join(', '):'Individual',c.classe_abc||'SEM_BASE',c.vendedores_texto||''])]);
+    const ws=XLSX.utils.aoa_to_sheet([titulos,...clientes.map(c=>[c.nome,c.email,c.frequencia_meses,serial(c.ultima_compra),estados[c.evolucao_status]||estados.sem_historico,c.evolucao_percentual??null,c.perfil_compra.perfil_nome,c.perfil_compra.situacao_nome,serial(c.historico_fim),(c.codigos_cliente||[]).join(', '),c.vinculo_revisao?'Individual — vínculo inconsistente; revisar no sistema':c.grupo_clientes?.length>1?'Grupo de '+c.grupo_clientes.length+' empresas: '+c.grupo_clientes.flatMap(m=>m.codigos).join(', '):'Individual',c.classe_abc||'SEM_BASE',c.vendedores_texto||''])]);
     ws['!cols']=[{wch:52},{wch:40},{wch:22},{wch:20},{wch:28},{wch:22},{wch:24},{wch:33},{wch:20}];
     if(clientes.length)ws['!autofilter']={ref:`A1:M${clientes.length+1}`};
     for(let i=2;i<=clientes.length+1;i++)for(const col of ['C','D','F','I'])if(ws[col+i]?.t==='n')ws[col+i].z=['D','I'].includes(col)?'dd/mm/yyyy':'0.00';
@@ -428,7 +428,7 @@ app.get('/api/clientes-marine/cliente/:cnpj',async(req,res)=>{
       const {data,error}=await supabase.from('clientes_marine_marketing').select('nome,email,frequencia_meses,ticket_medio,ultima_compra,historico_disponivel,historico_inicio,historico_fim,historico_mensal,codigos_cliente,grupo_clientes,cliente_individual,classe_abc,faturamento_periodo,vendedores_responsaveis,vendedores_texto').eq('cnpj',cnpj).eq('ativo',true).maybeSingle();if(error)throw error;return data;
     });
     if(!registro)return res.status(404).json({ok:false,erro:'Cliente não encontrado na lista atual.'});
-    const individual=req.query.visao==='individual'&&registro.cliente_individual;const {cliente_individual,...base}=registro;const cliente=individual?{...base,...individual,faturamento_periodo:individual.historico_mensal.reduce((n,m)=>n+Math.round(m.total*100),0)/100}:base;
+    const individual=req.query.visao==='individual'&&registro.grupo_clientes?.length>1&&registro.cliente_individual;const {cliente_individual,...base}=registro;base.vinculo_revisao=cliente_individual?.vinculo_revisao||'';const cliente=individual?{...base,...individual,faturamento_periodo:individual.historico_mensal.reduce((n,m)=>n+Math.round(m.total*100),0)/100}:base;
     res.json({ok:true,cliente,visualizacao:individual?'individual':registro.grupo_clientes?.length>1?'grupo':'individual',perfil_compra:perfilClientesMarine(cliente),comparacao:compararMesesClientesMarine(cliente,meses)});
   }catch(e){res.status(503).json({ok:false,erro:erroClientesMarine(e)});}
 });
@@ -506,11 +506,13 @@ function lerExcelClientesMarine(buffer){
       if(codigosRaw&&!/^\d+(?:,\s*\d+)*$/.test(codigosRaw))throw Error('Códigos de cliente inválidos.');
       const grupoRaw=linhas[i][cabecalho.indexOf('GRUPO JSON')];
       let grupo=null;if(grupoRaw){if(!informacoes||typeof grupoRaw!=='string'||grupoRaw.length>32000)throw Error('Grupo inválido.');try{grupo=JSON.parse(grupoRaw);}catch{throw Error('Grupo inválido.');}}
+      const revisao=String(linhas[i][cabecalho.indexOf('VINCULO PARA REVISAO')]||'').trim();
+      if(revisao.length>200||revisao&&grupo)throw Error('Revisão de vínculo incompatível com grupo consolidado. Gere novamente no CRM.');
       let responsaveis=[];const vendedorRaw=linhas[i][cabecalho.indexOf('VENDEDORES JSON')];if(vendedorRaw){try{responsaveis=vendedores(JSON.parse(vendedorRaw));}catch{throw Error('Vendedores inválidos.');}}
       const classe_abc=informacoes?.versao==='4'?String(linhas[i][cabecalho.indexOf('CLASSE ABC')]||''):'SEM_BASE';
       if(!['A','B','C','SEM_COMPRAS','SEM_BASE'].includes(classe_abc))throw Error('Classe ABC inválida.');
       const faturamentoArquivo=informacoes?.versao==='4'?numero(linhas[i][cabecalho.indexOf('FATURAMENTO TOTAL DO PERIODO')],true):null;
-      clientes.push({cnpj,nome,email,frequencia_meses,ticket_medio,ultima_compra,classe_abc,vendedores_responsaveis:responsaveis,_faturamento_arquivo:faturamentoArquivo,codigos_cliente:codigosRaw?codigosRaw.split(/,\s*/):[],grupo_clientes:[],cliente_individual:null,_grupo:grupo,historico_disponivel:Boolean(informacoes),historico_inicio:informacoes?.inicio||null,historico_fim:informacoes?.fim||null,historico_mensal:[],pedidos_periodo:null,evolucao_status:'sem_historico',evolucao_percentual:null});vistos.add(cnpj);
+      clientes.push({cnpj,nome,email,frequencia_meses,ticket_medio,ultima_compra,classe_abc,vendedores_responsaveis:responsaveis,_faturamento_arquivo:faturamentoArquivo,codigos_cliente:codigosRaw?codigosRaw.split(/,\s*/):[],grupo_clientes:[],cliente_individual:revisao?{vinculo_revisao:revisao}:null,_grupo:grupo,historico_disponivel:Boolean(informacoes),historico_inicio:informacoes?.inicio||null,historico_fim:informacoes?.fim||null,historico_mensal:[],pedidos_periodo:null,evolucao_status:'sem_historico',evolucao_percentual:null});vistos.add(cnpj);
     }catch(e){throw Error(`Linha ${i+2}: ${e.message}`);}
   }
   if(!clientes.length)throw Error('A planilha não contém clientes. Nenhum dado foi alterado.');
@@ -571,7 +573,7 @@ app.post('/api/clientes-marine/importacao/conferir',receberExcelClientesMarine,(
   try{
     const publico=String(req.body?.publico||'todos_com_email');
     if(!['todos_com_email','compradores'].includes(publico))throw Error('A planilha requer um público válido para importação.');
-    const todos=lerExcelClientesMarine(req.file.buffer),linhas=todos.filter(c=>publico==='todos_com_email'?Boolean(c.email.trim()):(c.cliente_individual?c.cliente_individual.ticket_medio:c.ticket_medio)!==null);
+    const todos=lerExcelClientesMarine(req.file.buffer),linhas=todos.filter(c=>publico==='todos_com_email'?Boolean(c.email.trim()):(c.grupo_clientes?.length>1&&c.cliente_individual?c.cliente_individual.ticket_medio:c.ticket_medio)!==null);
     if(!linhas.length)throw Error('A planilha não contém clientes para o público selecionado.');
     for(const [k,p] of marketingPrevias)if(p.sessao===req.marketingSessao&&!p.ocupada)marketingPrevias.delete(k);
     if(marketingPrevias.size>=5)return res.status(503).json({ok:false,erro:'Há outras planilhas em conferência. Aguarde alguns minutos.'});
