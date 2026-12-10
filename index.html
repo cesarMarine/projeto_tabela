@@ -1172,20 +1172,34 @@ async function conferirVersaoRascunho(){
   guardarCopiaRascunho();
   const {resposta,dados}=await consultarGravacaoPedido(`/api/cliente/${encodeURIComponent(clienteLogado.cnpj)}/pedidos`);
   if(!resposta.ok||!dados.ok)throw Error('Não foi possível conferir o pedido salvo. Seus itens foram preservados.');
-  const pedido=(dados.pedidos||[]).find(p=>String(p.id)===String(pedidoEmEdicaoId));
-  if(!pedido||String(pedido.status).toUpperCase()!=='RASCUNHO'){
-    rascunhoBloqueado=true;alert(pedido?'Este pedido já foi enviado. Confira Meus Pedidos. Os itens deste aparelho foram preservados.':'Este rascunho não está mais disponível. Confira Meus Pedidos. Os itens deste aparelho foram preservados.');return false;
+  const pedidos=dados.pedidos||[];
+  let pedido=pedidos.find(p=>String(p.id)===String(pedidoEmEdicaoId));
+  const enviadoPelaGravacao=gravacaoAtualRascunho?.token&&pedidos.some(p=>p.ultima_gravacao_cliente===gravacaoAtualRascunho.token&&String(p.status).toUpperCase()!=='RASCUNHO');
+  if(enviadoPelaGravacao||pedido&&String(pedido.status).toUpperCase()!=='RASCUNHO'){
+    rascunhoBloqueado=true;alert('Este pedido já foi enviado. Confira Meus Pedidos. Os itens deste aparelho foram preservados.');return false;
+  }
+  const referenciaMudou=!pedido;
+  if(!pedido){
+    rascunhoBloqueado=true;
+    pedido=pedidos.find(p=>String(p.status).toUpperCase()==='RASCUNHO');
+    if(!pedido){
+      if(!confirm('O rascunho anterior não foi encontrado no banco. Deseja recuperar os itens deste aparelho em um novo pedido?\n\nNenhum item deste carrinho será removido. Cancelar mantém tudo como está.'))return false;
+      // Preserve a referência antiga antes de iniciar uma nova gravação.
+      localStorage.setItem(chaveCopiaRascunho()+':antes_recuperacao',JSON.stringify({em:Date.now(),idOrigem:pedidoEmEdicaoId,revisao:revisaoRascunho,carrinho,gravacao:gravacaoAtualRascunho}));
+      pedidoEmEdicaoId=null;revisaoRascunho=0;gravacaoAtualRascunho=null;assinaturaRascunhoSalva='';estruturaSalvaRascunho=null;rascunhoBloqueado=false;falhaSalvamentoRascunho=false;
+      guardarCopiaRascunho();atualizarEstadoSalvamento();return true;
+    }
   }
   const revisao=Number(pedido.revisao_rascunho);
   if(pedido.revisao_rascunho==null||!Number.isSafeInteger(revisao))throw Error('Não foi possível confirmar a versão do rascunho. Seus itens foram preservados.');
-  if(revisao===revisaoRascunho&&!rascunhoBloqueado)return true;
+  if(!referenciaMudou&&revisao===revisaoRascunho&&!rascunhoBloqueado)return true;
   const remota=estruturaItensRascunho(pedido.itens,pedido.composicao_agrupados);
-  if(remota===estruturaAtualRascunho()||estruturaSalvaRascunho!==null&&remota===estruturaSalvaRascunho){
+  if(!referenciaMudou&&(remota===estruturaAtualRascunho()||estruturaSalvaRascunho!==null&&remota===estruturaSalvaRascunho)){
     revisaoRascunho=revisao;estruturaSalvaRascunho=remota;rascunhoBloqueado=false;guardarCopiaRascunho();return true;
   }
   rascunhoBloqueado=true;
   if(!confirm('O pedido salvo tem itens diferentes dos deste aparelho. Deseja reunir os dois carrinhos para revisar?\n\nNenhum produto será removido. Para produtos repetidos, será mantida a maior quantidade, sem somar duas vezes.\n\nCancelar mantém tudo como está.'))return false;
-  reunirCarrinhosRascunho(pedido);revisaoRascunho=revisao;estruturaSalvaRascunho=remota;gravacaoAtualRascunho=null;rascunhoBloqueado=false;guardarCopiaRascunho();
+  reunirCarrinhosRascunho(pedido);pedidoEmEdicaoId=pedido.id;revisaoRascunho=revisao;estruturaSalvaRascunho=remota;gravacaoAtualRascunho=null;rascunhoBloqueado=false;guardarCopiaRascunho();
   atualizarCarrinho();abrirCarrinhoParaEnvio();alert('Os itens foram reunidos e serão salvos automaticamente. Revise as quantidades antes de enviar o pedido.');return false;
 }
 function assinaturaRascunho(){return JSON.stringify(carrinho);}
