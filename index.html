@@ -375,7 +375,7 @@
   /* ===== ITEM DO CARRINHO — NOVO LAYOUT ===== */
 .item-carrinho {
   display: grid;
-  grid-template-columns: 42px 1fr auto;
+  grid-template-columns: 42px minmax(0, 1fr);
   gap: 10px;
   align-items: flex-start;
   padding: 10px;
@@ -448,11 +448,11 @@
 }
 
 .item-remover {
-  background: none; border: none;
-  color: var(--vermelho); font-weight: 900;
-  font-size: 1rem; cursor: pointer;
-  padding: 2px 6px; align-self: flex-start;
-  border-radius: 4px;
+  background: white; border: 1px solid #fecaca;
+  color: #b91c1c; font-weight: 700;
+  font-size: .72rem; cursor: pointer;
+  min-height:44px; padding:8px 12px; margin-top:8px; align-self: flex-start;
+  border-radius: 6px; touch-action:manipulation;
   transition: 0.15s;
 }
 .item-remover:hover { background: #fee2e2; }
@@ -504,6 +504,17 @@
 }
 
 @media (max-width: 768px) {
+  body.carrinho-aberto { overflow:hidden; }
+  #painelCarrinho {
+    inset:0; margin:0; width:100%; max-width:none;
+    height:100vh; height:100dvh; max-height:100vh; max-height:100dvh;
+    border:0; border-radius:0; z-index:400;
+  }
+  #painelCarrinho .painel-head { padding:10px 12px; padding-top:max(10px, env(safe-area-inset-top)); gap:8px; }
+  #painelCarrinho .painel-head button { min-height:44px; padding:8px; font-size:.72rem; }
+  #painelCarrinho .painel-lista { padding:10px 20px 10px 10px; }
+  #painelCarrinho .painel-foot { padding-bottom:max(10px, env(safe-area-inset-bottom)); }
+  #painelCarrinho .item-remover { max-width:calc(100% - 24px); }
   /* Deixa o campo de quantidade bem maior no celular */
   .molinete-qtd-ctrl input,
   .anzol-qtd-ctrl input,
@@ -676,7 +687,7 @@
 <div class="painel-carrinho" id="painelCarrinho">
   <div class="painel-head">
     <span>Seu Pedido</span>
-    <button onclick="toggleCarrinho()" style="background:none; border:none; color:white; font-weight:bold;">✕</button>
+    <button type="button" onclick="fecharCarrinho()" aria-label="Fechar carrinho e voltar ao catálogo" style="background:none; border:1px solid #ffffff66; border-radius:6px; color:white; font-weight:bold; padding:8px; cursor:pointer;">Voltar ao catálogo</button>
   </div>
   <div class="painel-lista" id="listaCarrinho"></div>
   <div class="painel-foot">
@@ -967,6 +978,7 @@ function atualizarResumoPedidoTopo(total, quantidade) {
 function abrirCarrinhoParaEnvio() {
   if (!clienteLogado || !Object.keys(carrinho).length) return;
   document.getElementById('painelCarrinho').classList.add('on');
+  document.body?.classList.add('carrinho-aberto');
 }
 
 function configurarWhatsAppVendedor() {
@@ -3701,10 +3713,8 @@ function atualizarCarrinho() {
               🔥 Você economiza R$ ${fmtMoeda(economiaItem)}
             </div>
           ` : ''}
+          <button type="button" class="item-remover" onclick="deletarItemCarrinho('${cod}')" title="Remover este item do pedido">Remover item</button>
         </div>
-
-        <!-- 👇 O BOTÃO DE DELETAR AGORA CHAMA UMA FUNÇÃO ESPECÍFICA 👇 -->
-        <button class="item-remover" onclick="deletarItemCarrinho('${cod}')" title="Remover">✕</button>
       </div>`;
   }).join('');
 
@@ -3798,7 +3808,7 @@ function toggleCarrinho() {
   if (document.getElementById('painelCarrinho').classList.contains('on')) fecharCarrinho();
   else abrirCarrinhoParaEnvio();
 }
-function fecharCarrinho() { document.getElementById('painelCarrinho').classList.remove('on'); }
+function fecharCarrinho() { document.getElementById('painelCarrinho').classList.remove('on'); document.body?.classList.remove('carrinho-aberto'); }
 
 let deb;
 document.getElementById('busca').addEventListener('input', e => {
