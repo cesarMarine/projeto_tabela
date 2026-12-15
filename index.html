@@ -601,6 +601,14 @@
 .prazo-pedidos-inner{max-width:1600px;margin:auto;padding:8px 12px;display:flex;align-items:center;gap:14px}
 .prazo-pedidos-selo{display:flex;flex-direction:column;gap:3px;flex-shrink:0;border-left:3px solid #fca5a5;padding-left:9px}.prazo-pedidos-selo strong{font-size:11px;color:#fff;letter-spacing:.5px;text-transform:uppercase}.prazo-pedidos-selo span{font-size:10px;font-weight:700;color:#fff}
 .prazo-pedidos-texto{flex:1;min-width:0}.prazo-pedidos-texto strong{display:block;font-size:13px;line-height:1.4}.prazo-pedidos-texto p{font-size:11px;line-height:1.5;margin:1px 0 0;color:#fff1f2}.prazo-pedidos-texto b{color:#fff}
+.prazo-pedidos-texto{overflow:hidden}.prazo-pedidos-texto strong{width:max-content;max-width:none;white-space:nowrap;animation:chamada-pedido-horizontal 18s ease-in-out infinite alternate}
+@keyframes chamada-pedido-horizontal{from{transform:translateX(0)}to{transform:translateX(35px)}}
+.lembrete-pedido{position:fixed;bottom:20px;left:16px;z-index:1200;width:min(350px,calc(100vw - 32px));box-sizing:border-box;padding:15px 40px 15px 16px;border:1px solid #bfdbfe;border-left:5px solid #b91c1c;border-radius:12px;background:white;box-shadow:0 8px 30px #00336630;color:#003366;font-size:13px;animation:lembrete-pedido-entrada .3s ease-out}
+.lembrete-pedido[hidden]{display:none!important}.lembrete-pedido strong{display:block;font-size:15px}.lembrete-pedido p{margin:6px 0 10px;line-height:1.4;color:#475569}.lembrete-pedido-revisar{border:0;border-radius:6px;background:#003366;color:white;font-weight:700;padding:9px 12px;cursor:pointer}.lembrete-pedido-fechar{position:absolute;right:6px;top:6px;width:32px;height:32px;border:0;background:transparent;color:#475569;font-size:23px;cursor:pointer}
+.fab-carrinho.lembrete-pulsar{animation:lembrete-pedido-pulso 1.6s ease-in-out 5}
+@keyframes lembrete-pedido-entrada{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes lembrete-pedido-pulso{50%{box-shadow:0 0 0 9px #0ea5e933}}
+@media(prefers-reduced-motion:reduce){.prazo-pedidos-texto strong,.lembrete-pedido,.fab-carrinho.lembrete-pulsar{animation:none}}
 .prazo-pedidos button{border:1px solid #fff;border-radius:6px;background:#fff;color:#991b1b;padding:8px 12px;font-size:11px;font-weight:850;cursor:pointer;flex-shrink:0}.prazo-pedidos button:hover{background:#fee2e2}.prazo-pedidos button:focus-visible{outline:3px solid white;outline-offset:3px}
 .prazo-pedidos-carrinho{background:#fef2f2;border-left:3px solid #dc2626;padding:8px 10px;margin:0 0 9px;color:#991b1b;font-size:11px;font-weight:700;line-height:1.5}
 @media(max-width:650px){.prazo-pedidos-inner{gap:6px 10px;flex-wrap:wrap;padding:7px 10px}.prazo-pedidos-selo{flex-direction:row;gap:8px;align-items:center;width:100%}.prazo-pedidos-texto{flex:1 1 180px}.prazo-pedidos-texto strong{font-size:11px}.prazo-pedidos-texto p{font-size:10px}.prazo-pedidos button{font-size:10px;padding:7px 8px;max-width:135px}.prazo-pedidos-selo strong,.prazo-pedidos-selo span{font-size:9px}}
@@ -653,7 +661,7 @@
   <section id="avisoPrazoPedidos" class="prazo-pedidos" aria-label="Prazo para separação e despacho dos pedidos" hidden>
     <div class="prazo-pedidos-inner">
       <div class="prazo-pedidos-selo"><strong>Antecipe seu pedido</strong><span id="diasPrazoPedidos" title="Dias de segunda a sexta até 17/12/2026, incluindo o dia atual."></span></div>
-      <div class="prazo-pedidos-texto"><strong>Não deixe para os últimos dias.</strong></div>
+      <div class="prazo-pedidos-texto"><strong>Últimos dias! Conclua seu pedido.</strong></div>
       <button id="revisarPedidoPrazo" type="button" aria-controls="painelCarrinho">Revisar e enviar meu pedido →</button>
     </div>
   </section>
@@ -683,6 +691,13 @@
   🛒
   <div class="fab-qtd" id="topoQtd">0</div>
 </div>
+
+<aside id="lembretePedido" class="lembrete-pedido" role="status" aria-live="polite" hidden>
+  <button type="button" class="lembrete-pedido-fechar" id="fecharLembretePedido" aria-label="Fechar lembrete do pedido">×</button>
+  <strong>Seu pedido está esperando por você</strong>
+  <p>Quando estiver pronto, revise os itens e envie ao seu vendedor.</p>
+  <button type="button" class="lembrete-pedido-revisar" id="revisarLembretePedido">Revisar e enviar →</button>
+</aside>
 
 <div class="painel-carrinho" id="painelCarrinho">
   <div class="painel-head">
@@ -3909,6 +3924,38 @@ document.addEventListener('input', function(e) {
     const temporizador=setInterval(()=>{if(!atualizarPrazoPedidos())clearInterval(temporizador);},60000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)atualizarPrazoPedidos();});
   }
+})();
+</script>
+<script>
+// Lembrete local: não consulta o banco e nunca altera ou envia o pedido.
+(()=>{
+  const aviso=document.getElementById('lembretePedido');
+  const botao=document.getElementById('btnCarrinho');
+  const exibidos=new Set();
+  let ultimaAtividade=Date.now(),clienteAtual='',mostradoEm=0;
+  const registrarAtividade=()=>{ultimaAtividade=Date.now();};
+  const fechar=()=>{aviso.hidden=true;botao.classList.remove('lembrete-pulsar');};
+  for(const evento of ['pointerdown','keydown','input','scroll'])document.addEventListener(evento,registrarAtividade,{passive:true,capture:true});
+  document.addEventListener('visibilitychange',()=>{registrarAtividade();if(document.hidden)fechar();});
+  document.getElementById('fecharLembretePedido').addEventListener('click',()=>{fechar();document.getElementById('pedidoTopo')?.focus();});
+  document.getElementById('revisarLembretePedido').addEventListener('click',()=>{fechar();abrirCarrinhoParaEnvio();});
+  setInterval(()=>{
+    const cliente=String(clienteLogado?.cnpj||clienteLogado?.id||'');
+    const temItens=Object.values(carrinho).some(item=>Number(item.qtd)>0);
+    const carrinhoAberto=document.getElementById('painelCarrinho').classList.contains('on');
+    if(cliente!==clienteAtual){clienteAtual=cliente;registrarAtividade();fechar();}
+    if(!cliente||!temItens||document.hidden||carrinhoAberto){fechar();registrarAtividade();return;}
+    if(!aviso.hidden){
+      if(Date.now()-mostradoEm>=45000&&!aviso.contains(document.activeElement))fechar();
+      return;
+    }
+    const chave='marine:lembrete-pedido:'+cliente;
+    if(exibidos.has(chave)||Date.now()-ultimaAtividade<5*60000)return;
+    if(document.querySelector('dialog[open], .swal2-container, .modal.on, .overlay.on'))return;
+    try{if(sessionStorage.getItem(chave))return;sessionStorage.setItem(chave,'1');}catch{}
+    exibidos.add(chave);mostradoEm=Date.now();aviso.hidden=false;
+    botao.classList.add('lembrete-pulsar');
+  },15000);
 })();
 </script>
 </body>
