@@ -1685,8 +1685,9 @@ function numeracaoEmpate(it){
   return '';
 }
 function analisarAnzol(it) {
-  let attrs = it.atributos || {};
-  if (typeof attrs === 'string') { try { attrs = JSON.parse(attrs); } catch (e) { attrs = {}; } }
+  let attrs = it.atributos || it.atributos_json || {};
+  for (let i=0;i<2&&typeof attrs==='string';i++) { try { attrs = JSON.parse(attrs); } catch { attrs = {}; } }
+  if (!attrs || typeof attrs !== 'object') attrs = {};
   let numero = '';
   const chavesNum = ['Tamanho', 'TAMANHO', 'Número', 'NÚMERO', 'Numero', 'Resistência (lb)', 'Resistencia', 'Libragem', 'Bitola', 'Modelo', 'MODELO'];
   for (let k of chavesNum) { if (attrs[k]) { numero = String(attrs[k]).trim(); break; } }
@@ -1712,6 +1713,18 @@ function analisarAnzol(it) {
   }
   const terminal=/EMPATE|GIRADOR|SNAP|SPLIT\s*RING|SOLID\s*RING|ARGOLA|LUVA|CABO DE A[CÇ]O/i.test([it.grupo,it.subgrupo,it.descricao_sistema].join(' '));
   if(terminal)numero=numeracaoEmpate(it)||'—';
+  if (/CABO\s+DE\s+A[CÇ]O/i.test([it.grupo,it.subgrupo,it.descricao_sistema].join(' '))) {
+    // Nos cabos, o modelo do scraping identifica a resistência em libras.
+    const chaves = ['tamanho','modelo','libragem','resistencia (lb)','resistencia (lbs)'];
+    const normal = v => String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+    const candidatos = chaves.flatMap(chave => Object.entries(attrs).filter(([k])=>normal(k)===chave).map(([,v])=>v));
+    candidatos.push(it.descricao_sistema);
+    numero = '—';
+    for (const valor of candidatos) {
+      const lb = String(valor || '').match(/\b(\d+(?:[.,]\d+)?)\s*lbs?\b/i);
+      if (lb) { numero = `${lb[1]} lb`; break; }
+    }
+  }
   return { numero, qtd: qtdFormatada };
 }
 
