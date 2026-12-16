@@ -612,6 +612,30 @@
 .prazo-pedidos button{border:1px solid #fff;border-radius:6px;background:#fff;color:#991b1b;padding:8px 12px;font-size:11px;font-weight:850;cursor:pointer;flex-shrink:0}.prazo-pedidos button:hover{background:#fee2e2}.prazo-pedidos button:focus-visible{outline:3px solid white;outline-offset:3px}
 .prazo-pedidos-carrinho{background:#fef2f2;border-left:3px solid #dc2626;padding:8px 10px;margin:0 0 9px;color:#991b1b;font-size:11px;font-weight:700;line-height:1.5}
 @media(max-width:650px){.prazo-pedidos-inner{gap:6px 10px;flex-wrap:wrap;padding:7px 10px}.prazo-pedidos-selo{flex-direction:row;gap:8px;align-items:center;width:100%}.prazo-pedidos-texto{flex:1 1 180px}.prazo-pedidos-texto strong{font-size:11px}.prazo-pedidos-texto p{font-size:10px}.prazo-pedidos button{font-size:10px;padding:7px 8px;max-width:135px}.prazo-pedidos-selo strong,.prazo-pedidos-selo span{font-size:9px}}
+.btn-imprimir-carrinho{flex:1;background:#f1f5f9;color:#003366;border:1px solid #b9cada;padding:10px 8px;border-radius:8px;font-weight:800;font-size:.82rem;cursor:pointer;min-height:44px}
+.btn-imprimir-carrinho:hover{background:#e2e8f0}
+#pedidoImpressao{display:none}
+@media print{
+  @page{size:A4;margin:12mm}
+  html,body,body.carrinho-aberto{height:auto!important;overflow:visible!important;background:white!important;padding:0!important;margin:0!important}
+  body:has(#pedidoImpressao:not(:empty)) > :not(#pedidoImpressao){display:none!important}
+  #pedidoImpressao:not(:empty){display:block!important;font:11px Arial,sans-serif;color:#111;line-height:1.4}
+  #pedidoImpressao *{box-sizing:border-box}
+  #pedidoImpressao .impressao-topo{display:flex;justify-content:space-between;gap:16px;border-bottom:2px solid #003366;padding-bottom:10px;margin-bottom:10px}
+  #pedidoImpressao h1{font-size:22px;color:#003366;margin:0 0 3px}
+  #pedidoImpressao p{margin:3px 0}
+  #pedidoImpressao .impressao-cliente{margin-bottom:14px}
+  #pedidoImpressao table{width:100%;border-collapse:collapse;table-layout:fixed}
+  #pedidoImpressao thead{display:table-header-group}
+  #pedidoImpressao th,#pedidoImpressao td{padding:7px 5px;border-bottom:1px solid #ccd6df;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+  #pedidoImpressao th{background:#edf2f7;color:#003366;font-size:10px}
+  #pedidoImpressao tr{break-inside:avoid}
+  #pedidoImpressao .numero{text-align:right;white-space:nowrap}
+  #pedidoImpressao .codigo{width:11%}#pedidoImpressao .quantidade{width:9%}#pedidoImpressao .valor{width:16%}
+  #pedidoImpressao .impressao-esgotado{display:block;font-weight:bold;color:#9a3412}
+  #pedidoImpressao .impressao-total{text-align:right;font-size:16px;font-weight:bold;margin-top:14px;color:#003366}
+  #pedidoImpressao .impressao-nota{margin-top:12px;padding-top:8px;border-top:1px solid #ccd6df;font-size:10px}
+}
 </style>
 </head>
 <body>
@@ -712,6 +736,7 @@
     <span id="carrinhoTotal">R$ 0,00</span>
   </div>
   <div style="display:flex; gap:8px;">
+    <button type="button" class="btn-imprimir-carrinho" onclick="imprimirPedidoCarrinho()" title="Imprima ou escolha Salvar como PDF na janela de impressão">Imprimir / PDF</button>
     <button type="button" onclick="salvarRascunho()" hidden
             style="flex:1; background:#003366; color:white; border:none; padding:10px; border-radius:8px; font-weight:800; font-size:0.85rem; cursor:pointer;">
       Tentar novamente
@@ -722,6 +747,8 @@
   </div>
 </div>
 </div>
+
+<section id="pedidoImpressao" aria-hidden="true"></section>
 
 <div class="modal-bg" id="modalBg" onclick="fecharModal(event)">
   <div class="modal" onclick="event.stopPropagation()">
@@ -3692,6 +3719,23 @@ function detalhesItemCarrinho(codigo, itemCarrinho) {
 function descricaoCompletaCarrinho(codigo, itemCarrinho) {
   const { nome, variacoes } = detalhesItemCarrinho(codigo, itemCarrinho);
   return [nome, ...variacoes.map(([rotulo, valor]) => `${rotulo}: ${valor}`)].join(' • ');
+}
+
+function imprimirPedidoCarrinho() {
+  if(!clienteLogado)return;
+  const itens=itensPedidoComAgrupados();
+  if(!itens.length){alert('Adicione produtos ao carrinho antes de imprimir.');return;}
+  const data=new Date().toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'});
+  let totalCentavos=0;
+  const linhas=[...itens].sort((a,b)=>String(a.desc).localeCompare(String(b.desc),'pt-BR',{numeric:true,sensitivity:'base'})).map(item=>{
+    const esgotado=estaEsgotadoCarrinho(item.codigo,carrinho[item.codigo]);
+    const preco=esgotado?0:Number(item.precoFinal)||0;
+    const subtotal=Math.round(preco*item.qtd*100);totalCentavos+=subtotal;
+    return `<tr><td>${escapeHtml(item.codigo)}</td><td>${escapeHtml(item.desc)}${esgotado?'<span class="impressao-esgotado">Indisponível — sem valor</span>':''}</td><td class="numero">${escapeHtml(item.qtd)}</td><td class="numero">${esgotado?'—':'R$ '+fmtMoeda(preco)}</td><td class="numero">${esgotado?'—':'R$ '+fmtMoeda(subtotal/100)}</td></tr>`;
+  }).join('');
+  document.getElementById('pedidoImpressao').innerHTML=`<header class="impressao-topo"><div><h1>MARINE</h1><p>Pedido em montagem${pedidoEmEdicaoId?' · Rascunho #'+escapeHtml(pedidoEmEdicaoId):''}</p></div><p>${escapeHtml(data)}</p></header><div class="impressao-cliente"><p><strong>Cliente:</strong> ${escapeHtml(clienteLogado.nome)}</p><p><strong>CPF/CNPJ:</strong> ${escapeHtml(clienteLogado.cnpj)}${clienteLogado.uf?' · '+escapeHtml(clienteLogado.uf):''}</p><p><strong>Vendedor:</strong> ${escapeHtml(clienteLogado.vendedor?.nome||clienteLogado.representante||'A confirmar')}</p></div><table><thead><tr><th class="codigo">Código</th><th>Produto e especificações</th><th class="numero quantidade">Qtd.</th><th class="numero valor">Valor unitário</th><th class="numero valor">Subtotal</th></tr></thead><tbody>${linhas}</tbody></table><p class="impressao-total">Total: R$ ${fmtMoeda(totalCentavos/100)}</p><p class="impressao-nota">Conferência do carrinho. Este documento não envia o pedido nem reserva estoque. Preços e disponibilidade sujeitos à confirmação no envio ao vendedor.</p>`;
+  window.addEventListener('afterprint',()=>{document.getElementById('pedidoImpressao').innerHTML='';},{once:true});
+  try{window.print();}catch(e){alert('Não foi possível abrir a impressão. Tente pelo menu do navegador.');}
 }
 
 function atualizarCarrinho() {
