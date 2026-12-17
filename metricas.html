@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Painel Executivo - Marine</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; font-family:'Inter','Segoe UI',system-ui,sans-serif; }
   
@@ -104,6 +105,24 @@
   #detalhesPedidos{scroll-margin-top:90px}
   @media(max-width:1050px){.resumo-principal{grid-template-columns:repeat(3,minmax(0,1fr))}}
   @media(max-width:600px){.resumo-principal{grid-template-columns:repeat(2,minmax(0,1fr))}.ultimas-movimentacoes{grid-template-columns:1fr}}
+  #relatorioExecutivo { margin-bottom:24px; border:1px solid #bfdbfe; }
+  #relatorioExecutivo h2 { font-size:1.15rem; color:#0d3b66; margin-bottom:8px; }
+  .resumo-executivo { display:grid; grid-template-columns:repeat(auto-fit,minmax(205px,1fr)); gap:12px; margin:18px 0; }
+  .resumo-executivo article { background:#f1f5f9; padding:16px; border-radius:10px; }
+  .resumo-executivo article strong { display:block; color:#0d3b66; font-size:1.35rem; margin:8px 0; }
+  .resumo-executivo article span,.resumo-executivo article small { display:block; font-size:.8rem; line-height:1.6; color:#475569; }
+  @media print {
+    @page { size:landscape; margin:12mm; }
+    body * { visibility:hidden; }
+    #relatorioExecutivo,#relatorioExecutivo * { visibility:visible; }
+    #relatorioExecutivo { position:absolute; inset:0 auto auto 0; width:100%; border:0; box-shadow:none; }
+    #relatorioExecutivo .acoes-relatorio { display:none; }
+    #relatorioExecutivo .tabela-scroll { max-height:none!important; overflow:visible; }
+    #relatorioExecutivo .resumo-executivo { grid-template-columns:repeat(3,1fr); }
+    #relatorioExecutivo article,tr { break-inside:avoid; }
+    #relatorioExecutivo thead { display:table-header-group; }
+    #relatorioExecutivo th { position:static; }
+  }
 </style>
 </head>
 <body>
@@ -134,6 +153,22 @@
       <div><h1>Painel de pedidos</h1><p id="atualizacaoMetricas" class="texto-apoio" role="status"></p></div>
       <button type="button" class="btn-atualizar" onclick="carregarMetricas()">↻ Atualizar dados</button>
     </div>
+    <section class="lista-card" id="relatorioExecutivo" aria-labelledby="tituloRelatorioExecutivo">
+      <h2 id="tituloRelatorioExecutivo">Resumo de resultados do site</h2>
+      <p class="texto-apoio" id="periodoRelatorioExecutivo">Gere o resumo para consultar todo o histórico disponível.</p>
+      <div class="filtros-dia acoes-relatorio">
+        <button type="button" class="btn-atualizar" id="btnGerarResumo" onclick="gerarResumoExecutivo()">Gerar resumo</button>
+        <button type="button" class="btn-atualizar" id="btnExcelResumo" onclick="exportarResumoExecutivo()" disabled>Baixar Excel</button>
+        <button type="button" class="btn-atualizar" id="btnImprimirResumo" onclick="window.print()" disabled>Imprimir / PDF</button>
+      </div>
+      <p id="estadoResumoExecutivo" class="texto-apoio" role="status"></p>
+      <div id="cardsResumoExecutivo" class="resumo-executivo"></div>
+      <details id="detalhesResumoExecutivo" hidden><summary>Ver resultados dia a dia e acessos por hora</summary>
+        <div class="tabela-scroll" style="max-height:360px;margin-top:14px"><table class="tabela-mini"><thead><tr><th>Dia</th><th>Pedidos enviados</th><th>Valor enviado</th><th>Rascunhos abertos</th><th>Valor aberto</th><th>Clientes compradores</th><th>Clientes com acesso</th><th>Logins</th></tr></thead><tbody id="diasResumoExecutivo"></tbody></table></div>
+        <div class="tabela-scroll" style="max-height:240px;margin-top:14px"><table class="tabela-mini"><thead><tr><th>Horário de Brasília</th><th>Logins no histórico</th></tr></thead><tbody id="horasResumoExecutivo"></tbody></table></div>
+      </details>
+      <p class="texto-apoio" style="margin-top:16px"><strong>Critérios:</strong> pedidos gerados são os enviados, sem contar rascunhos como vendas. As médias usam todos os dias corridos desde o primeiro registro disponível até hoje, incluindo dias sem movimento e o dia atual parcial. Rascunhos são os ainda abertos agora, distribuídos pela última alteração; não representam o saldo ao fim de cada dia. Clientes compradores e com acesso são únicos por documento; o mesmo cliente pode aparecer em vários dias. Horário de pico usa registros de login, não visitas nem usuários simultâneos. Valores são dos pedidos, não faturamento fiscal. O início disponível pode ser posterior ao lançamento do site; registros apagados não são recuperados.</p>
+    </section>
     <div class="filtros-dia filtros-principais">
       <label>Dia de referência<input type="date" id="dataPedidosDia" onchange="atualizarPainelMetricas()"></label>
       <label>Mês de referência<input type="month" id="mesMetricas" onchange="atualizarPainelMetricas()"></label>
@@ -277,6 +312,81 @@ function resumoPainelMetricas(pedidos,dia,mes) {
   const enviados=pedidos.filter(p=>statusMetrica(p)==='ENVIADO'),rascunhos=pedidos.filter(p=>statusMetrica(p)==='RASCUNHO');
   const noDia=p=>diaBrasilia(instantePedidoMetrica(p))===dia,noMes=p=>diaBrasilia(instantePedidoMetrica(p)).slice(0,7)===mes;
   return {enviadosDia:totalizarMetricas(enviados.filter(noDia)),enviadosMes:totalizarMetricas(enviados.filter(noMes)),rascunhosDia:totalizarMetricas(rascunhos.filter(noDia)),rascunhosMes:totalizarMetricas(rascunhos.filter(noMes)),rascunhosTotal:totalizarMetricas(rascunhos),clientesRascunhos:new Set(rascunhos.map(p=>String(p.cnpj_cliente||'').replace(/\D/g,'')).filter(Boolean)).size,ultimoEnviado:[...enviados].sort(ordemMovimentacao)[0]||null,ultimoRascunho:[...rascunhos].sort(ordemMovimentacao)[0]||null};
+}
+let resumoExecutivoAtual = null, gerandoResumoExecutivo = false;
+function calcularResumoExecutivo(pedidos, acessos, hoje = diaBrasilia(new Date())) {
+  const documento = v => String(v || '').replace(/\D/g, '');
+  const validos = pedidos.filter(p => ['ENVIADO','RASCUNHO'].includes(statusMetrica(p)));
+  const datados = validos.map(p => ({ p, dia: diaBrasilia(instantePedidoMetrica(p)) })).filter(v => v.dia && v.dia <= hoje);
+  const registrosAcessos = (acessos.dias || []).filter(d => d.dia && d.dia <= hoje);
+  const datas = [...datados.map(v => v.dia), ...registrosAcessos.map(d => d.dia)].sort();
+  const inicio = datas[0] || hoje;
+  const dias = new Map(agruparPedidosPorDia([], inicio, hoje).map(d => [d.dia, { dia:d.dia, enviados:0, valor:0, rascunhos:0, aberto:0, compradores:new Set(), clientes:0, acessos:0 }]));
+  const compradores = new Set();
+  let enviados=0, valor=0, rascunhos=0, aberto=0;
+  for (const {p,dia} of datados) {
+    const linha=dias.get(dia), centavos=centavosMetrica(p.total), id=documento(p.cnpj_cliente);
+    if(statusMetrica(p)==='ENVIADO') { enviados++; valor+=centavos; linha.enviados++; linha.valor+=centavos; if(id){compradores.add(id);linha.compradores.add(id);} }
+    else { rascunhos++; aberto+=centavos; linha.rascunhos++; linha.aberto+=centavos; }
+  }
+  for(const d of registrosAcessos){ const linha=dias.get(d.dia); if(linha){linha.clientes=d.clientes;linha.acessos=d.acessos;} }
+  const horas=Array.from({length:24},(_,hora)=>({hora,acessos:Number(acessos.horas?.[hora])||0}));
+  const maximo=Math.max(...horas.map(h=>h.acessos));
+  return { inicio, fim:hoje, quantidadeDias:dias.size, enviados, valor, rascunhos, aberto, compradores:compradores.size,
+    totalClientes:acessos.total_clientes, clientesAcessaram:acessos.clientes_acessaram,
+    acessos:horas.reduce((s,h)=>s+h.acessos,0), horas, picos:maximo?horas.filter(h=>h.acessos===maximo):[],
+    semData:validos.length-datados.length, acessosAtualizados:acessos.atualizado_em, geradoEm:new Date().toISOString(),
+    dias:[...dias.values()].map(d=>({...d,compradores:d.compradores.size})) };
+}
+function faixaHoraResumo(hora) { return String(hora).padStart(2,'0')+':00 a '+String(hora).padStart(2,'0')+':59'; }
+async function gerarResumoExecutivo() {
+  if(gerandoResumoExecutivo)return;
+  gerandoResumoExecutivo=true;
+  const el=id=>document.getElementById(id);
+  el('btnGerarResumo').disabled=true;el('btnExcelResumo').disabled=true;el('btnImprimirResumo').disabled=true;
+  el('estadoResumoExecutivo').textContent='Consultando pedidos, clientes e acessos...';
+  try {
+    const respostas=await Promise.all(['/api/admin/metricas-pedidos','/api/admin/metricas-resumo'].map(async url=>{
+      const resposta=await fetch(url,{cache:'no-store'}), dados=await resposta.json();
+      if(!resposta.ok||!dados.ok)throw new Error('Falha ao consultar o resumo.');return dados;
+    }));
+    const r=calcularResumoExecutivo(respostas[0].pedidos||[],respostas[1]);
+    resumoExecutivoAtual=r;
+    const media=v=>(v/r.quantidadeDias).toLocaleString('pt-BR',{maximumFractionDigits:2});
+    const cards=[
+      ['Pedidos enviados',String(r.enviados),moedaMetrica(r.valor),'Total do histórico disponível'],
+      ['Média de pedidos por dia',media(r.enviados),moedaMetrica(r.valor/r.quantidadeDias)+' por dia',r.quantidadeDias+' dias corridos, incluindo dias sem pedidos'],
+      ['Rascunhos ainda abertos',String(r.rascunhos),moedaMetrica(r.aberto),'Situação atual; não são vendas concluídas'],
+      ['Rascunhos abertos ÷ dias',media(r.rascunhos),moedaMetrica(r.aberto/r.quantidadeDias)+' por dia','Distribuição dos abertos pela última alteração; não é média do saldo histórico'],
+      ['Clientes cadastrados agora',String(r.totalClientes),'Base atual de clientes','Não é quantidade de novos cadastros por dia'],
+      ['Clientes que compraram',String(r.compradores),r.compradores?moedaMetrica(r.valor/r.compradores)+' por cliente':'Sem pedidos enviados','Documentos distintos em pedidos enviados'],
+      ['Clientes que acessaram',String(r.clientesAcessaram),r.acessos+' logins registrados','Clientes distintos em todo o histórico de logins'],
+      ['Horário de maior acesso',r.picos.length?r.picos.map(h=>faixaHoraResumo(h.hora)).join(' / '):'Sem acessos',r.picos.length?r.picos[0].acessos+' logins em cada faixa':'Nenhum login registrado','Horário de Brasília; todos os empates são mostrados']
+    ];
+    el('cardsResumoExecutivo').innerHTML=cards.map(([titulo,numero,valor,nota])=>`<article><span>${escaparMetrica(titulo)}</span><strong>${escaparMetrica(numero)}</strong><span>${escaparMetrica(valor)}</span><small>${escaparMetrica(nota)}</small></article>`).join('');
+    el('periodoRelatorioExecutivo').textContent=`Histórico disponível: ${dataCurtaMetrica(r.inicio)} a ${dataCurtaMetrica(r.fim)} · ${r.quantidadeDias} dias corridos · Gerado em ${new Date(r.geradoEm).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}`;
+    el('diasResumoExecutivo').innerHTML=[...r.dias].reverse().map(d=>`<tr><td>${dataCurtaMetrica(d.dia)}</td><td>${d.enviados}</td><td>${moedaMetrica(d.valor)}</td><td>${d.rascunhos}</td><td>${moedaMetrica(d.aberto)}</td><td>${d.compradores}</td><td>${d.clientes}</td><td>${d.acessos}</td></tr>`).join('');
+    el('horasResumoExecutivo').innerHTML=r.horas.map(h=>`<tr><td>${faixaHoraResumo(h.hora)}</td><td>${h.acessos}</td></tr>`).join('');
+    el('detalhesResumoExecutivo').hidden=false;
+    el('estadoResumoExecutivo').textContent='Clientes e acessos consultados em '+new Date(r.acessosAtualizados).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})+' (cache de até 5 minutos).'+(r.semData?` Atenção: ${r.semData} registros sem data válida ou com data futura ficaram fora dos totais e médias.`:'');
+    el('btnExcelResumo').disabled=false;el('btnImprimirResumo').disabled=false;
+  } catch(e){el('estadoResumoExecutivo').textContent='Não foi possível gerar o relatório. Tente novamente. Se houver um resumo anterior na tela, ele não foi atualizado.';}
+  finally{gerandoResumoExecutivo=false;el('btnGerarResumo').disabled=false;}
+}
+function exportarResumoExecutivo() {
+  const r=resumoExecutivoAtual;if(!r)return;
+  if(typeof XLSX==='undefined'){document.getElementById('estadoResumoExecutivo').textContent='A biblioteca do Excel não carregou. Atualize a página e tente novamente.';return;}
+  const resumo=[['Relatório de resultados do site'],['Histórico disponível',r.inicio,r.fim],['Gerado em',r.geradoEm],['Clientes/acessos consultados em',r.acessosAtualizados],['Dias corridos',r.quantidadeDias],
+    ['Indicador','Quantidade','Valor (R$)'],['Pedidos enviados',r.enviados,r.valor/100],['Média por dia',r.enviados/r.quantidadeDias,r.valor/100/r.quantidadeDias],
+    ['Rascunhos ainda abertos',r.rascunhos,r.aberto/100],['Abertos divididos por dias (não é saldo histórico médio)',r.rascunhos/r.quantidadeDias,r.aberto/100/r.quantidadeDias],
+    ['Clientes cadastrados agora',r.totalClientes],['Clientes compradores',r.compradores,r.valor/100],['Valor médio por comprador',null,r.compradores?r.valor/100/r.compradores:0],['Clientes que acessaram',r.clientesAcessaram],['Logins',r.acessos],['Horário(s) de pico',r.picos.map(h=>faixaHoraResumo(h.hora)).join(' / ')||'Sem acessos'],['Registros fora dos totais por data inválida/futura',r.semData],
+    [],['Critérios'],['Médias por dias corridos, incluindo dias sem movimento e hoje parcial.'],['Rascunhos: somente os ainda abertos agora, agrupados pela última alteração, não saldo histórico diário.'],['Clientes únicos por documento; o mesmo cliente pode aparecer em mais de um dia.'],['Pico: registros de login em Brasília, não visitas ou usuários simultâneos.'],['Valores dos pedidos, não faturamento fiscal. Registros apagados não são recuperados.'],['Primeiro registro disponível pode ser posterior ao lançamento do site.']];
+  const dias=[['Dia','Pedidos enviados','Valor enviado (R$)','Rascunhos ainda abertos','Valor aberto (R$)','Clientes compradores','Clientes com acesso','Logins'],...r.dias.map(d=>[d.dia,d.enviados,d.valor/100,d.rascunhos,d.aberto/100,d.compradores,d.clientes,d.acessos])];
+  const livro=XLSX.utils.book_new();
+  for(const [nome,linhas] of [['Resumo',resumo],['Dia a dia',dias],['Acessos por hora',[['Horário de Brasília','Logins'],...r.horas.map(h=>[faixaHoraResumo(h.hora),h.acessos])]]]){
+    const planilha=XLSX.utils.aoa_to_sheet(linhas);planilha['!cols']=[{wch:65},...Array.from({length:7},()=>({wch:23}))];XLSX.utils.book_append_sheet(livro,planilha,nome);
+  }
+  XLSX.writeFile(livro,`resultados-site-${r.fim}.xlsx`);
 }
 async function carregarMetricas() {
   if(carregandoMetricas)return;carregandoMetricas=true;

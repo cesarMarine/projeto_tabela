@@ -2370,6 +2370,43 @@ app.get('/api/admin/metricas-pedidos', async (req, res) => {
   }
 });
 
+// Resumo agregado: não envia o histórico individual de acessos ao navegador.
+app.get('/api/admin/metricas-resumo', async (req, res) => {
+  try {
+    // Cache próprio: logins individuais não devem invalidar e reler todo o histórico.
+    const resumo = await cacheConsultas.obter('relatorio-executivo:clientes-acessos', 300000, async () => {
+      const { count, error } = await supabase.from('clientes').select('cnpj', { count: 'exact', head: true });
+      if (error) throw error;
+      const dias = new Map(), clientes = new Set(), horas = Array(24).fill(0);
+      const formato = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' });
+      const agora = Date.now();
+      for (let inicio = 0; ; inicio += 1000) {
+        const { data, error } = await supabase.from('logins_clientes').select('cnpj,data_login')
+          .lte('data_login', new Date(agora).toISOString())
+          .order('data_login', { ascending: true }).order('cnpj', { ascending: true }).range(inicio, inicio + 999);
+        if (error) throw error;
+        for (const login of data || []) {
+          let valor = login.data_login;
+          if (typeof valor === 'string' && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(valor) && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(valor)) valor = valor.replace(' ', 'T') + 'Z';
+          const instante = new Date(valor);
+          if (!valor || !Number.isFinite(instante.getTime()) || instante.getTime() > agora) continue;
+          const partes = Object.fromEntries(formato.formatToParts(instante).map(p => [p.type, p.value]));
+          const dia = `${partes.year}-${partes.month}-${partes.day}`, hora = Number(partes.hour);
+          if (!dias.has(dia)) dias.set(dia, { dia, acessos: 0, clientes: new Set() });
+          const linha = dias.get(dia), documento = String(login.cnpj || '').replace(/\D/g, '');
+          linha.acessos++; horas[hora]++;
+          if (documento) { linha.clientes.add(documento); clientes.add(documento); }
+        }
+        if (!data || data.length < 1000) break;
+      }
+      return { total_clientes: count, clientes_acessaram: clientes.size, horas,
+        dias: [...dias.values()].sort((a,b) => a.dia.localeCompare(b.dia)).map(d => ({ dia: d.dia, acessos: d.acessos, clientes: d.clientes.size })),
+        atualizado_em: new Date().toISOString() };
+    });
+    res.json({ ok: true, ...resumo });
+  } catch (e) { res.status(500).json({ ok: false, erro: 'Não foi possível consultar o resumo de clientes e acessos.' }); }
+});
+
 app.get('/api/admin/metricas-logins', async (req, res) => {
   try {
     const todos = [];
