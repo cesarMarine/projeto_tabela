@@ -645,6 +645,12 @@
 #avisoFeriasMarine button{width:100%;padding:13px;border:0;border-radius:8px;background:#003366;color:white;font-size:15px;font-weight:700;cursor:pointer}
 #avisoFeriasMarine button:focus-visible{outline:3px solid #1d9fe8;outline-offset:3px}
 @media print{#avisoFeriasMarine{display:none!important}}
+.inicio-boas-festas{display:flex;flex-direction:column;align-items:center;gap:16px;padding:18px 12px 28px}
+.inicio-boas-festas img{display:block;width:100%;max-width:620px;height:auto;border-radius:12px;box-shadow:0 5px 22px #00336622}
+.inicio-boas-festas button{border:0;border-radius:8px;background:#003366;color:#fff;font:700 15px Arial,sans-serif;padding:13px 30px;cursor:pointer}
+.inicio-boas-festas button:focus-visible{outline:3px solid #149dda;outline-offset:3px}
+#atalhoOfertas.chip-oferta{background:#003366;border-color:#125387}
+#atalhoOfertas.chip-oferta strong{color:#fff}
 </style>
 </head>
 <body>
@@ -704,7 +710,7 @@
 <div id="barraAvisoTabela" style="display:none; text-align:center; padding:8px 12px; font-weight:800; font-size:0.8rem; border-bottom:1px solid transparent;"></div>
 
 <!-- CABAÇALHO DE GRUPOS -->
-<div class="chips-wrap"><button type="button" id="atalhoOfertas" class="chip chip-oferta ativo" onclick="abrirOfertas(this)" aria-label="Ver ofertas do catálogo" aria-controls="conteudo"><span class="ofertas-atalho-icone" aria-hidden="true">🔥</span><span class="ofertas-atalho-texto"><strong>OFERTAS</strong><small id="chamadaAtalhoOfertas">Ver ofertas →</small></span></button><div class="chips" id="chips"></div></div>
+<div class="chips-wrap"><button type="button" id="atalhoOfertas" class="chip chip-oferta ativo" onclick="abrirOfertas(this)" aria-label="Início — Boas festas Marine" aria-controls="conteudo"><span class="ofertas-atalho-icone" aria-hidden="true">✨</span><span class="ofertas-atalho-texto"><strong>INÍCIO</strong><small id="chamadaAtalhoOfertas">Boas festas!</small></span></button><div class="chips" id="chips"></div></div>
 
 <!-- BARRA SECUNDÁRIA DE MARCAS -->
 <div id="barramarcasWrap" style="display:none; background:#f1f5f9; border-bottom:1px solid #e2e8f0; padding:6px 12px; position:sticky; top:105px; z-index:89; overflow-x:auto;">
@@ -2171,7 +2177,7 @@ function abrirOfertas(btn) {
   window.scrollTo({top:0,behavior:reduzir?'instant':'smooth'});
 }
 function atualizarAtalhoOfertas() {
-  const chamada=document.getElementById('chamadaAtalhoOfertas');if(chamada)chamada.textContent='Ver ofertas →';
+  const chamada=document.getElementById('chamadaAtalhoOfertas');if(chamada)chamada.textContent='Boas festas!';
 }
 function trocarGrupo(grupo, btn) {
   clearTimeout(deb);
@@ -2243,9 +2249,9 @@ function renderizar() {
 
   const cont = document.getElementById('conteudo');
 
-  // 👇 A MÁGICA ACONTECE AQUI: Só renderiza ofertas se NÃO estiver buscando nada
+  // A entrada do catálogo exibe o cartão de boas festas; a busca continua disponível.
   if (grupoAtual === '__OFERTAS__' && !buscaAtual.trim()) {
-    renderOfertas();
+    cont.innerHTML='<section class="inicio-boas-festas" aria-label="Boas festas Marine"><img src="uploads/boas-festas-marine-2026.jpg" width="1080" height="1080" fetchpriority="high" alt="Boas festas! Obrigado pela parceria e por cada pescaria ao nosso lado em 2026. Que o Natal seja de paz e que 2027 traga novas aventuras para vivermos juntos. Feliz Natal e próspero Ano-Novo! Marine."><button type="button" onclick="trocarGrupo(\'__TODOS__\',this)">Ver catálogo de produtos</button></section>';
     return;
   }
 
