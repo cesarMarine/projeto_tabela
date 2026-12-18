@@ -636,6 +636,15 @@
   #pedidoImpressao .impressao-total{text-align:right;font-size:16px;font-weight:bold;margin-top:14px;color:#003366}
   #pedidoImpressao .impressao-nota{margin-top:12px;padding-top:8px;border-top:1px solid #ccd6df;font-size:10px}
 }
+#avisoFeriasMarine{border:0;border-radius:16px;padding:0;width:calc(100% - 28px);max-width:510px;max-height:90vh;max-height:90dvh;color:#17324d;box-shadow:0 20px 70px #001b3655}
+#avisoFeriasMarine::backdrop{background:#001b36aa}
+#avisoFeriasMarine .ferias-conteudo{padding:24px;overflow-y:auto;max-height:90vh;max-height:90dvh;box-sizing:border-box;font-size:15px;line-height:1.6}
+#avisoFeriasMarine h2{margin:0 0 18px;font-size:22px;color:#003366}
+#avisoFeriasMarine p{margin:0 0 15px}
+#avisoFeriasMarine .ferias-datas{background:#edf5fc;border-left:4px solid #0068a8;border-radius:6px;padding:12px}
+#avisoFeriasMarine button{width:100%;padding:13px;border:0;border-radius:8px;background:#003366;color:white;font-size:15px;font-weight:700;cursor:pointer}
+#avisoFeriasMarine button:focus-visible{outline:3px solid #1d9fe8;outline-offset:3px}
+@media print{#avisoFeriasMarine{display:none!important}}
 </style>
 </head>
 <body>
@@ -1000,6 +1009,29 @@ function nomeVendedorAtual() {
   return String(clienteLogado?.vendedor?.nome || '').trim().split(/\s+/)[0] || '';
 }
 
+function mostrarAvisoFeriasMarine() {
+  const hoje=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date());
+  if(!clienteLogado||hoje<'2026-12-18'||hoje>'2027-01-03')return;
+  const chave='aviso-ferias-marine-2027:'+String(clienteLogado.cnpj||clienteLogado.nome||'cliente');
+  try{if(sessionStorage.getItem(chave))return;}catch{}
+  let aviso=document.getElementById('avisoFeriasMarine');
+  if(!aviso){
+    aviso=document.createElement('dialog');aviso.id='avisoFeriasMarine';
+    aviso.setAttribute('aria-labelledby','tituloFeriasMarine');
+    aviso.innerHTML=`<div class="ferias-conteudo"><h2 id="tituloFeriasMarine">Férias coletivas Marine</h2>
+      <p>Olá, obrigado por entrar em contato!</p>
+      <p class="ferias-datas">Informamos que a Marine se encontra em período de <strong>férias coletivas até 03/01/2027</strong>.<br>Retornaremos às atividades em <strong>04/01/2027</strong>.</p>
+      <p>Por gentileza, prossiga com seu pedido. Assim que retornarmos, entraremos em contato com as devidas orientações.</p>
+      <p>Agradecemos a compreensão.</p><p>Cordialmente,<br><strong id="assinaturaFeriasMarine"></strong></p>
+      <button type="button" autofocus>Entendi, continuar meu pedido</button></div>`;
+    aviso.querySelector('button').addEventListener('click',()=>aviso.close());
+    document.body.appendChild(aviso);
+  }
+  document.getElementById('assinaturaFeriasMarine').textContent=String(clienteLogado.vendedor?.nome||'Equipe Marine').trim()||'Equipe Marine';
+  if(!aviso.open)aviso.showModal();
+  try{sessionStorage.setItem(chave,'1');}catch{}
+}
+
 function atualizarResumoPedidoTopo(total, quantidade) {
   const botao = document.getElementById('pedidoTopo');
   if (!botao) return;
@@ -1024,6 +1056,7 @@ function abrirCarrinhoParaEnvio() {
 }
 
 function configurarWhatsAppVendedor() {
+  mostrarAvisoFeriasMarine();
   atualizarResumoPedidoTopo();
   if (clienteLogado && clienteLogado.vendedor && clienteLogado.vendedor.whatsapp) {
     const numWhats = clienteLogado.vendedor.whatsapp.replace(/\D/g, '');
